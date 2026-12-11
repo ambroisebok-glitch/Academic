@@ -1,18 +1,25 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MémoFlow – Mise en forme de documents Word</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
 body{font:14px/1.5 Inter,system-ui,sans-serif;background:#f6f7f9;color:#101828;-webkit-font-smoothing:antialiased}
 .app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 aside{background:#fff;border-right:1px solid #eaecf0;padding:24px 14px;position:sticky;top:0;height:100vh}
-h1{font-size:17px;letter-spacing:-.02em;padding:0 12px;margin-bottom:28px}h1 span{color:#2563eb}
+h1{font-size:17px;letter-spacing:-.02em;padding:0 12px;margin-bottom:28px}
+h1 span{color:#2563eb}
 nav a{display:block;padding:9px 12px;border-radius:8px;color:#475467;text-decoration:none;font-weight:500}
-nav a:hover,nav a.on{background:#eff4ff;color:#1d4ed8}
-.app>div{width:100%;max-width:1120px;margin:auto;align-self:start}
-header{padding:36px 28px 8px}h2{font-size:28px;letter-spacing:-.03em;font-weight:700}header p{color:#667085;margin-top:4px}
+nav a:hover,nav a:first-child{background:#eff4ff;color:#1d4ed8}
+.wrap{width:100%;max-width:1120px;margin:auto;align-self:start}
+header{padding:36px 28px 8px}
+h2{font-size:28px;letter-spacing:-.03em;font-weight:700}
+header p{color:#667085;margin-top:4px}
 main{padding:20px 28px 40px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
 .card{background:#fff;border:1px solid #eaecf0;border-radius:14px;padding:20px;box-shadow:0 1px 2px #1018280a}
 .card h3{font-size:14px;font-weight:600;margin-bottom:14px}
@@ -21,347 +28,84 @@ main{padding:20px 28px 40px;display:grid;grid-template-columns:minmax(0,1fr) 300
 .acts{display:grid;gap:10px;align-self:stretch}
 button{border:1px solid #d0d5dd;border-radius:10px;background:#fff;color:#344054;font:600 14px Inter,system-ui;padding:12px;cursor:pointer;transition:.15s}
 button:hover{filter:brightness(.97)}
-#dl{background:#2563eb;border-color:#2563eb;color:#fff}button:disabled{opacity:.4;cursor:default}
+#dl{background:#2563eb;border-color:#2563eb;color:#fff}
+button:disabled{opacity:.4;cursor:default}
 #drop{border:1.5px dashed #b2c5f5;background:#f8faff;border-radius:12px;padding:40px 20px;text-align:center;cursor:pointer;margin-bottom:20px;color:#475467}
-#drop:hover,#drop.over{border-color:#2563eb;background:#eff4ff}
+#drop.over,#drop:hover{border-color:#2563eb;background:#eff4ff}
 #chart{display:flex;align-items:flex-end;gap:6px;height:90px}
 #chart i{flex:1;max-width:16px;background:#84a9ff;border-radius:4px;min-height:3px}
-#plan{max-height:460px;overflow:auto;color:#475467}
-.row{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #f2f4f7;align-items:center}
-.row span{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row select{max-width:130px;font-size:12px}
-.row.lvl1 span{font-weight:700;color:#101828}.row.lvl2 span{padding-left:14px}.row.lvl3 span{padding-left:28px}
-.row.cap span{color:#1d4ed8}.row.ann span{color:#b54708}
+#plan{max-height:420px;overflow:auto;color:#475467}
+.row{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #f2f4f7;align-items:center}
+.row span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row select{font-size:12px;padding:3px 6px}
+.row small{background:#f2f4f7;border-radius:6px;padding:2px 6px;font-size:11px;color:#475467}
 label{display:flex;gap:10px;margin-bottom:12px;align-items:center;color:#344054}
 input{accent-color:#2563eb}
 select,input[type=number]{font:inherit;border:1px solid #d0d5dd;border-radius:8px;padding:5px 8px;background:#fff}
-#log div{padding:8px 0;border-bottom:1px solid #f2f4f7;color:#475467;font-size:13px}
+#log div{padding:8px 0;border-bottom:1px solid #f2f4f7;color:#475467}
 #log div.err{color:#b42318}
-@media(max-width:850px){.app,main{grid-template-columns:minmax(0,1fr)}aside{position:static;height:auto;border:0;padding-bottom:8px}nav{display:flex;overflow:auto}h1{margin-bottom:10px}header,main{padding-left:14px;padding-right:14px}}
-</style></head><body>
+.muted{color:#667085}
+@media(max-width:850px){
+  .app,main{grid-template-columns:minmax(0,1fr)}
+  aside{position:static;height:auto;border:0;padding-bottom:8px}
+  nav{display:flex;overflow:auto}
+  h1{margin-bottom:10px}
+  header,main{padding-left:14px;padding-right:14px}
+}
+</style>
+</head>
+<body>
 <div class="app">
-<aside><h1><span>≋</span> MémoFlow</h1>
-<nav><a href="#" class="on">Tableau de bord</a><a href="#struct">Structure</a><a href="#opts">Réglages</a><a href="#journal">Activité</a></nav></aside>
-<div>
-<header><h2>Mettez votre mémoire en forme</h2><p>Importez un document Word, vérifiez le plan, téléchargez. Le fichier reste sur votre appareil.</p></header>
+<aside>
+  <h1><span>≋</span> MémoFlow</h1>
+  <nav>
+    <a href="#top">Tableau de bord</a>
+    <a href="#struct">Structure</a>
+    <a href="#opts">Réglages</a>
+    <a href="#journal">Activité</a>
+  </nav>
+</aside>
+<div class="wrap" id="top">
+<header>
+  <h2>Mettez votre mémoire en forme</h2>
+  <p>Importez un document Word, vérifiez le plan, téléchargez. Le fichier reste sur votre appareil.</p>
+</header>
 <main>
-<div class="card stats"><div>Titres<b id="sT">0</b></div><div>Figures<b id="sF">0</b></div><div>Tableaux<b id="sB">0</b></div><div>Annexes<b id="sA">0</b></div></div>
-<div class="acts"><button id="imp">Importer un document</button><button id="dl" disabled>Télécharger en Word</button></div>
-<section class="card" id="struct">
-<div id="drop">Glissez votre fichier <b>.docx</b> ici ou cliquez</div>
-<input type="file" id="file" accept=".docx" hidden>
-<h3>Paragraphes par partie</h3><div id="chart"></div></section>
-<section class="card" id="opts"><h3>Réglages du modèle</h3>
-<label><input type="checkbox" id="oC" checked>Garder la page de garde et ses logos</label>
-<label><input type="checkbox" id="oK" checked>Conserver cadres, formes et positions</label>
-<label><input type="checkbox" id="oS" checked>Ajouter sommaire et listes</label>
-<label><input type="checkbox" id="oA" checked>Placer les annexes à la fin</label>
-<label><input type="checkbox" id="oP" checked>Chapitres sur nouvelle page</label>
-<label>Police <select id="oF"><option>Times New Roman</option><option>Arial</option><option>Calibri</option></select></label>
-<label>Taille <input type="number" id="oT" value="12" min="10" max="14"></label></section>
-<section class="card"><h3>Plan détecté (corrigez si besoin)</h3><div id="plan">Aucun document.</div></section>
-<section class="card" id="journal"><h3>Activité récente</h3><div id="log"></div></section>
-</main></div></div>
+  <div>
+    <div class="card stats">
+      <div>Titres<b id="sT">0</b></div>
+      <div>Figures<b id="sF">0</b></div>
+      <div>Tableaux<b id="sB">0</b></div>
+      <div>Annexes<b id="sA">0</b></div>
+    </div>
+    <br>
+    <section class="card" id="struct">
+      <div id="drop">Glissez votre fichier <b>.docx</b> ici ou cliquez</div>
+      <input type="file" id="file" accept=".docx" hidden>
+      <h3>Paragraphes par partie</h3>
+      <div id="chart"></div>
+    </section>
+    <br>
+    <section class="card" id="plan-card">
+      <h3>Plan détecté (corrigez si besoin)</h3>
+      <div id="plan" class="muted">Aucun document.</div>
+    </section>
+    <br>
+    <section class="card" id="journal">
+      <h3>Activité récente</h3>
+      <div id="log"></div>
+    </section>
+  </div>
 
-<script>
-/* ============ CONSTANTES ============ */
-const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-const $=id=>document.getElementById(id);
-let zip=null, doc=null, body=null, items=[], fileName='memoire';
-
-/* Types : cover, front (pages liminaires), h1 chapitre, h2, h3, annex, cap-t, cap-f, body, skip */
-const TYPES=[
- ['cover','Page de garde'],['front','Page liminaire'],['h1','Chapitre / Titre 1'],
- ['h2','Section (1.1)'],['h3','Sous-section (1.1.1)'],['annex','Annexe'],
- ['capT','Légende tableau'],['capF','Légende figure'],['body','Corps de texte'],['skip','Ignorer (ancien sommaire)']
-];
-
-function log(m,err){const d=document.createElement('div');if(err)d.className='err';d.textContent=new Date().toLocaleTimeString()+' — '+m;$('log').prepend(d)}
-
-/* ============ IMPORT ============ */
-$('imp').onclick=()=>$('file').click();
-$('drop').onclick=()=>$('file').click();
-$('file').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
-['dragover','dragenter'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('over')}));
-['dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over')}));
-$('drop').addEventListener('drop',e=>{const f=e.dataTransfer.files[0];f&&load(f)});
-
-async function load(f){
- if(!/\.docx$/i.test(f.name)){log('Format non supporté : utilisez un .docx',1);return}
- try{
-  fileName=f.name.replace(/\.docx$/i,'');
-  zip=await JSZip.loadAsync(await f.arrayBuffer());
-  const xml=await zip.file('word/document.xml').async('string');
-  doc=new DOMParser().parseFromString(xml,'application/xml');
-  body=doc.getElementsByTagNameNS(W,'body')[0];
-  analyse();render();$('dl').disabled=false;
-  log('Document importé : '+f.name+' ('+items.length+' blocs)');
- }catch(err){console.error(err);log('Erreur de lecture : '+err.message,1)}
-}
-
-/* ============ ANALYSE ============ */
-const txt=p=>Array.from(p.getElementsByTagNameNS(W,'t')).map(t=>t.textContent).join('').replace(/\s+/g,' ').trim();
-const styleOf=p=>{const s=p.getElementsByTagNameNS(W,'pStyle')[0];return s?s.getAttributeNS(W,'val'):''};
-const hasDrawing=p=>p.getElementsByTagNameNS(W,'drawing').length||p.getElementsByTagNameNS(W,'pict').length;
-
-const RE={
- chap:/^CHAPITRE\s+(\d+|[IVX]+)\b/i,
- h2:/^\d+\.\d+\s+\S/, h3:/^\d+\.\d+\.\d+\s+\S/,
- front:/^(D[ÉE]DICACES?|REMERCIEMENTS?|R[ÉE]SUM[ÉE]|ABSTRACT|SIGLES(\s+ET\s+ABR[ÉE]VIATIONS)?|SOMMAIRE|LISTE\s+DES\s+(TABLEAUX|FIGURES|GRAPHIQUES))\s*[.:]*\s*$/i,
- main:/^(INTRODUCTION(\s+G[ÉE]N[ÉE]RALE)?|CONCLUSION(\s+G[ÉE]N[ÉE]RALE)?|DISCUSSION|R[ÉE]F[ÉE]RENCES?(\s+BIBLIOGRAPHIQUES?)?|BIBLIOGRAPHIE)\s*[.:]*$/i,
- annex:/^ANNEXES?\s*[:\-–]?\s*\d*/i,
- capT:/^Tableau\s+\d+\s*[:.\-–]/i, capF:/^(Figure|Graphique|Photo|Carte)\s+\d+\s*[:.\-–]/i,
- tocLine:/\.{4,}\s*\d+\s*$/
-};
-
-function analyse(){
- items=[];let inCover=true,seenFront=false,inAnnex=false;
- Array.from(body.children).forEach((el,i)=>{
-  if(el.localName!=='p'){items.push({el,type:el.localName==='tbl'?'body':'skip',text:'',tbl:el.localName==='tbl'});return}
-  const t=txt(el),st=styleOf(el);let type='body';
-  if(RE.tocLine.test(t)||/^(TOC|Sommaire)/i.test(st)||/^TM\d|^TOC/i.test(st)) type='skip';
-  else if(RE.front.test(t)){type='front';inCover=false;seenFront=true}
-  else if(RE.chap.test(t)){type='h1';inCover=false;inAnnex=false}
-  else if(RE.main.test(t)){type='h1';inCover=false;inAnnex=false}
-  else if(RE.annex.test(t)&&t.length<90){type='annex';inCover=false;inAnnex=true}
-  else if(RE.h3.test(t)&&t.length<150)type='h3';
-  else if(RE.h2.test(t)&&t.length<150)type='h2';
-  else if(RE.capT.test(t))type='capT';
-  else if(RE.capF.test(t))type='capF';
-  else if(/^(Heading|Titre)\s?1$/i.test(st))type='h1';
-  else if(/^(Heading|Titre)\s?2$/i.test(st))type='h2';
-  else if(/^(Heading|Titre)\s?3$/i.test(st))type='h3';
-  /* page de garde : tout ce qui précède le premier titre reconnu */
-  if(inCover&&type!=='front'&&type!=='h1'&&type!=='annex'&&type!=='skip')type='cover';
-  if(inCover&&(type==='front'||type==='h1'))inCover=false;
-  if(inAnnex&&type==='body')type='body';
-  items.push({el,type,text:t,drawing:!!hasDrawing(el)});
- });
- /* évite que les pages liminaires soient comptées comme couverture si le doc commence directement par du texte */
- if(!items.some(x=>x.type==='cover'&&x.text))items.forEach(x=>{if(x.type==='cover')x.type='body'});
-}
-
-/* ============ RENDU INTERFACE ============ */
-function render(){
- const c=t=>items.filter(x=>x.type===t).length;
- $('sT').textContent=c('h1')+c('h2')+c('h3');
- $('sF').textContent=c('capF');$('sB').textContent=c('capT');$('sA').textContent=c('annex');
- const plan=$('plan');plan.innerHTML='';
- const shown=items.filter(x=>x.type!=='body'&&x.type!=='skip'&&x.type!=='cover'||x.type==='skip'&&x.text);
- if(!shown.length)plan.textContent='Aucun titre détecté.';
- shown.forEach(x=>{
-  const r=document.createElement('div');
-  r.className='row '+({h1:'lvl1',h2:'lvl2',h3:'lvl3',capT:'cap',capF:'cap',annex:'ann'}[x.type]||'');
-  const s=document.createElement('span');s.textContent=x.text||'(vide)';s.title=x.text;
-  const sel=document.createElement('select');
-  TYPES.forEach(([v,l])=>{const o=new Option(l,v);if(v===x.type)o.selected=true;sel.add(o)});
-  sel.onchange=()=>{x.type=sel.value;render()};
-  r.append(s,sel);plan.append(r);
- });
- /* graphique : paragraphes par partie (chapitre) */
- const parts=[];let n=0;
- items.forEach(x=>{if(x.type==='h1'||x.type==='annex'||x.type==='front'){if(n)parts.push(n);n=0}if(x.text)n++});
- if(n)parts.push(n);
- const mx=Math.max(1,...parts);$('chart').innerHTML=parts.map(v=>`<i style="height:${Math.max(3,v/mx*90)}px" title="${v} paragraphes"></i>`).join('');
-}
-
-/* ============ EXPORT ============ */
-const NSDECL=doc=>doc; 
-function mk(name,attrs={}){const e=doc.createElementNS(W,'w:'+name);for(const k in attrs)e.setAttributeNS(W,'w:'+k,attrs[k]);return e}
-
-function setPPr(p,{style,jc,keepNext,pageBreakBefore,spacing,ind,sect}={}){
- let ppr=p.getElementsByTagNameNS(W,'pPr')[0];
- if(!ppr){ppr=mk('pPr');p.insertBefore(ppr,p.firstChild)}
- const rm=n=>Array.from(ppr.childNodes).filter(c=>c.localName===n).forEach(c=>ppr.removeChild(c));
- /* ordre OOXML : pStyle, keepNext, pageBreakBefore, spacing, ind, jc, ... */
- ['pStyle','keepNext','pageBreakBefore','spacing','ind','jc'].forEach(rm);
- const first=ppr.firstChild;const add=e=>ppr.insertBefore(e,first);
- if(style)add(mk('pStyle',{val:style}));
- if(keepNext)add(mk('keepNext'));
- if(pageBreakBefore)add(mk('pageBreakBefore'));
- if(spacing)add(mk('spacing',spacing));
- if(ind)add(mk('ind',ind));
- if(jc)add(mk('jc',{val:jc}));
-}
-function cleanRuns(p,{bold,caps,size,font,color}={}){
- Array.from(p.getElementsByTagNameNS(W,'r')).forEach(r=>{
-  if(r.getElementsByTagNameNS(W,'drawing').length||r.getElementsByTagNameNS(W,'pict').length)return;
-  let rpr=r.getElementsByTagNameNS(W,'rPr')[0];
-  if(!rpr){rpr=mk('rPr');r.insertBefore(rpr,r.firstChild)}
-  ['b','bCs','caps','sz','szCs','color','rFonts','i','iCs'].forEach(n=>Array.from(rpr.childNodes).filter(c=>c.localName===n).forEach(c=>rpr.removeChild(c)));
-  const f=mk('rFonts',{ascii:font,hAnsi:font,cs:font});rpr.insertBefore(f,rpr.firstChild);
-  if(bold){rpr.appendChild(mk('b'));rpr.appendChild(mk('bCs'))}
-  if(caps)rpr.appendChild(mk('caps'));
-  if(color)rpr.appendChild(mk('color',{val:color}));
-  if(size){rpr.appendChild(mk('sz',{val:size}));rpr.appendChild(mk('szCs',{val:size}))}
- });
-}
-function paraText(text,{style,jc,bold,size,font,pb,spacing}={}){
- const p=mk('p');const ppr=mk('pPr');
- if(style)ppr.appendChild(mk('pStyle',{val:style}));
- if(pb)ppr.appendChild(mk('pageBreakBefore'));
- if(spacing)ppr.appendChild(mk('spacing',spacing));
- if(jc)ppr.appendChild(mk('jc',{val:jc}));
- p.appendChild(ppr);
- const r=mk('r');const rpr=mk('rPr');rpr.appendChild(mk('rFonts',{ascii:font,hAnsi:font,cs:font}));
- if(bold){rpr.appendChild(mk('b'))}if(size)rpr.appendChild(mk('sz',{val:size}));r.appendChild(rpr);
- const t=mk('t');t.textContent=text;t.setAttribute('xml:space','preserve');r.appendChild(t);p.appendChild(r);return p;
-}
-function fieldPara(instr,{style}={}){
- const p=mk('p');if(style){const ppr=mk('pPr');ppr.appendChild(mk('pStyle',{val:style}));p.appendChild(ppr)}
- const r=(child)=>{const x=mk('r');x.appendChild(child);return x};
- p.appendChild(r(mk('fldChar',{fldCharType:'begin',dirty:'true'})));
- const it=mk('instrText');it.setAttribute('xml:space','preserve');it.textContent=' '+instr+' ';p.appendChild(r(it));
- p.appendChild(r(mk('fldChar',{fldCharType:'separate'})));
- const t=mk('t');t.textContent='Cliquez droit › Mettre à jour les champs';p.appendChild(r(t));
- p.appendChild(r(mk('fldChar',{fldCharType:'end'})));return p;
-}
-function sectBreak(pgFmt,start,withFooter,rIdFooter){
- const p=mk('p');const ppr=mk('pPr');const s=mk('sectPr');
- if(withFooter){const fr=mk('footerReference',{type:'default'});fr.setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','r:id',rIdFooter);s.appendChild(fr)}
- s.appendChild(mk('type',{val:'nextPage'}));
- s.appendChild(mk('pgSz',{w:11906,h:16838}));
- s.appendChild(mk('pgMar',{top:1417,right:1417,bottom:1417,left:1700,header:709,footer:709,gutter:0}));
- const pn=mk('pgNumType',{fmt:pgFmt});if(start)pn.setAttributeNS(W,'w:start',start);s.appendChild(pn);
- ppr.appendChild(s);p.appendChild(ppr);return p;
-}
-
-/* Footer avec numéro de page centré */
-const FOOTER_XML=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:ftr xmlns:w="${W}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`;
-
-async function ensureStyles(font,sizeHalf){
- let sx=await zip.file('word/styles.xml').async('string');
- const def=(id,name,ppr,rpr,based='Normal')=>`<w:style w:type="paragraph" w:customStyle="1" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="${based}"/><w:next w:val="Normal"/><w:qFormat/><w:pPr>${ppr}</w:pPr><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>${rpr}</w:rPr></w:style>`;
- const sz=sizeHalf;
- const add=
-  def('MFChap','MF Chapitre','<w:keepNext/><w:spacing w:before="0" w:after="360"/><w:jc w:val="center"/><w:outlineLvl w:val="0"/>',`<w:b/><w:caps/><w:sz w:val="${sz+4}"/>`)+
-  def('MFH2','MF Section','<w:keepNext/><w:spacing w:before="280" w:after="140" w:line="360" w:lineRule="auto"/><w:outlineLvl w:val="1"/>',`<w:b/><w:sz w:val="${sz+2}"/>`)+
-  def('MFH3','MF Sous-section','<w:keepNext/><w:spacing w:before="200" w:after="100" w:line="360" w:lineRule="auto"/><w:outlineLvl w:val="2"/>',`<w:b/><w:i/><w:sz w:val="${sz}"/>`)+
-  def('MFFront','MF Page liminaire','<w:keepNext/><w:spacing w:before="0" w:after="360"/><w:jc w:val="center"/>',`<w:b/><w:caps/><w:sz w:val="${sz+4}"/>`)+
-  def('MFCapT','MF Légende tableau','<w:keepNext/><w:spacing w:before="200" w:after="100"/><w:jc w:val="center"/>',`<w:b/><w:sz w:val="${sz-2}"/>`)+
-  def('MFCapF','MF Légende figure','<w:spacing w:before="100" w:after="200"/><w:jc w:val="center"/>',`<w:b/><w:sz w:val="${sz-2}"/>`)+
-  def('MFBody','MF Corps','<w:spacing w:after="120" w:line="360" w:lineRule="auto"/><w:jc w:val="both"/>',`<w:sz w:val="${sz}"/>`);
- /* supprime d'éventuelles anciennes définitions MF puis ajoute */
- sx=sx.replace(/<w:style [^>]*w:styleId="MF[^"]*"[\s\S]*?<\/w:style>/g,'');
- sx=sx.replace('</w:styles>',add+'</w:styles>');
- zip.file('word/styles.xml',sx);
-}
-async function ensureFooter(){
- zip.file('word/footerMF.xml',FOOTER_XML);
- let ct=await zip.file('[Content_Types].xml').async('string');
- if(!ct.includes('/word/footerMF.xml'))ct=ct.replace('</Types>','<Override PartName="/word/footerMF.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>');
- zip.file('[Content_Types].xml',ct);
- let rel=await zip.file('word/_rels/document.xml.rels').async('string');
- if(!rel.includes('rIdMFFooter'))rel=rel.replace('</Relationships>','<Relationship Id="rIdMFFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footerMF.xml"/></Relationships>');
- zip.file('word/_rels/document.xml.rels',rel);
-}
-async function enableUpdateFields(){
- let s=await zip.file('word/settings.xml')?.async('string');
- if(!s)return;
- if(!s.includes('w:updateFields'))s=s.replace(/(<w:settings[^>]*>)/,'$1<w:updateFields w:val="true"/>');
- zip.file('word/settings.xml',s);
-}
-
-$('dl').onclick=async()=>{
- try{
-  const font=$('oF').value,size=Math.round((+$('oT').value||12)*2);
-  const keepCover=$('oC').checked,keepShapes=$('oK').checked,toc=$('oS').checked,annexEnd=$('oA').checked,chapPB=$('oP').checked;
-  await ensureStyles(font,size);await ensureFooter();await enableUpdateFields();
-
-  /* Copie de travail : on reparse pour pouvoir ré-exporter plusieurs fois */
-  const xml=await zip.file('word/document.xml').async('string');
-  /* on travaille sur le doc déjà analysé (mêmes références `items`) */
-  const final=[];const annexes=[];
-  let seenMain=false;
-
-  items.forEach(x=>{
-   const el=x.el;
-   if(x.type==='skip'&&!x.tbl){return} /* ancien sommaire retiré, regénéré */
-   if(el.localName==='p'){
-    if(el.getElementsByTagNameNS(W,'sectPr').length&&x.type!=='cover'){
-      /* on retire les anciens sauts de section : on les recrée proprement */
-      Array.from(el.getElementsByTagNameNS(W,'sectPr')).forEach(s=>s.parentNode.removeChild(s));
-    }
-    switch(x.type){
-     case 'cover':
-      if(keepCover){ if(!keepShapes){/* option : on laisse tel quel */} }
-      else {setPPr(el,{style:'MFBody'});cleanRuns(el,{font,size})}
-      break;
-     case 'front':setPPr(el,{style:'MFFront',pageBreakBefore:true});cleanRuns(el,{font,bold:true,caps:true,size:size+4});break;
-     case 'h1':seenMain=true;setPPr(el,{style:'MFChap',pageBreakBefore:chapPB});cleanRuns(el,{font,bold:true,caps:true,size:size+4});break;
-     case 'h2':setPPr(el,{style:'MFH2'});cleanRuns(el,{font,bold:true,size:size+2});break;
-     case 'h3':setPPr(el,{style:'MFH3'});cleanRuns(el,{font,bold:true,size});break;
-     case 'annex':setPPr(el,{style:'MFChap',pageBreakBefore:true});cleanRuns(el,{font,bold:true,caps:true,size:size+4});break;
-     case 'capT':setPPr(el,{style:'MFCapT'});cleanRuns(el,{font,bold:true,size:size-2});break;
-     case 'capF':setPPr(el,{style:'MFCapF'});cleanRuns(el,{font,bold:true,size:size-2});break;
-     default:
-      if(x.text&&!x.drawing){setPPr(el,{style:'MFBody'});cleanRuns(el,{font,size})}
-    }
-   }
-   x.annexZone=false;
-   final.push(x);
-  });
-
-  /* Séparation couverture / liminaire / principal / annexes */
-  const cover=final.filter(x=>x.type==='cover');
-  const lastCoverIdx=cover.length?final.indexOf(cover[cover.length-1]):-1;
-  const firstMainIdx=final.findIndex(x=>x.type==='h1');
-  const firstFrontIdx=final.findIndex(x=>x.type==='front');
-  let annexStart=final.findIndex(x=>x.type==='annex');
-  const frontBlock=final.slice(lastCoverIdx+1,firstMainIdx<0?final.length:firstMainIdx);
-  let mainBlock=firstMainIdx<0?[]:final.slice(firstMainIdx,annexStart>=0&&annexEnd?annexStart:final.length);
-  let annexBlock=annexStart>=0&&annexEnd?final.slice(annexStart):[];
-  if(annexStart>=0&&!annexEnd){annexBlock=[]}
-
-  /* Reconstruction du body en gardant le sectPr final d'origine */
-  const lastSect=Array.from(body.children).reverse().find(c=>c.localName==='sectPr');
-  while(body.firstChild)body.removeChild(body.firstChild);
-  const push=e=>body.appendChild(e);
-
-  cover.forEach(x=>push(x.el));
-  /* fin de page de garde : saut de section sans numérotation */
-  if(cover.length){const p=sectBreak('lowerRoman','1',false);push(p)}
-
-  /* Liminaire (chiffres romains) + sommaire */
-  frontBlock.forEach(x=>push(x.el));
-  if(toc){
-   push(paraText('SOMMAIRE',{style:'MFFront',pb:true,font,bold:true,size:size+4,jc:'center'}));
-   push(fieldPara('TOC \\o "1-3" \\h \\z \\u'));
-   push(paraText('LISTE DES TABLEAUX',{style:'MFFront',pb:true,font,bold:true,size:size+4,jc:'center'}));
-   push(fieldPara('TOC \\h \\z \\c "Tableau"'));
-   push(paraText('LISTE DES FIGURES',{style:'MFFront',pb:true,font,bold:true,size:size+4,jc:'center'}));
-   push(fieldPara('TOC \\h \\z \\c "Figure"'));
-  }
-  push(sectBreak('lowerRoman',cover.length?'1':'1',true,'rIdMFFooter'));
-
-  /* Corps principal : chiffres arabes à partir de 1 */
-  mainBlock.forEach(x=>push(x.el));
-  annexBlock.forEach(x=>push(x.el));
-
-  /* sectPr final : pagination arabe */
-  if(lastSect){
-   Array.from(lastSect.getElementsByTagNameNS(W,'pgNumType')).forEach(n=>n.parentNode.removeChild(n));
-   Array.from(lastSect.getElementsByTagNameNS(W,'footerReference')).forEach(n=>n.parentNode.removeChild(n));
-   const fr=mk('footerReference',{type:'default'});fr.setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','r:id','rIdMFFooter');
-   lastSect.insertBefore(fr,lastSect.firstChild);
-   const pn=mk('pgNumType',{fmt:'decimal',start:'1'});
-   const cols=lastSect.getElementsByTagNameNS(W,'cols')[0];
-   cols?lastSect.insertBefore(pn,cols):lastSect.appendChild(pn);
-   push(lastSect);
-  }else{
-   const s=mk('sectPr');const fr=mk('footerReference',{type:'default'});fr.setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','r:id','rIdMFFooter');s.appendChild(fr);
-   s.appendChild(mk('pgSz',{w:11906,h:16838}));s.appendChild(mk('pgMar',{top:1417,right:1417,bottom:1417,left:1700,header:709,footer:709,gutter:0}));
-   s.appendChild(mk('pgNumType',{fmt:'decimal',start:'1'}));push(s);
-  }
-
-  zip.file('word/document.xml',new XMLSerializer().serializeToString(doc));
-  const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fileName+'_formate.docx';a.click();
-  log('Document généré : '+a.download);
-  log('Astuce : à l’ouverture dans Word, acceptez la mise à jour des champs pour remplir le sommaire.');
-  /* l'état interne a été muté : on recharge le fichier original pour permettre un nouvel export propre */
- }catch(err){console.error(err);log('Erreur d’export : '+err.message,1)}
-};
-</script>
-</body></html>
+  <div class="acts">
+    <button id="imp">Importer un document</button>
+    <button id="dl" disabled>Télécharger en Word</button>
+    <section class="card" id="opts">
+      <h3>Réglages du modèle</h3>
+      <label><input type="checkbox" id="oC" checked>Garder la page de garde</label>
+      <label><input type="checkbox" id="oK" checked>Conserver cadres et formes</label>
+      <label><input type="checkbox" id="oS" checked>Ajouter sommaire et listes</label>
+      <label><input type="checkbox" id="oA" checked>Placer les annexes à la fin</label>
+      <label><input type="checkbox" id="oP" checked>Chapitres sur nouvelle page</label>
+      <label>Police <select id="oF"><option>Times New Roman</option><option>Arial</option><option>Calibri</option></select></label>
+      <label>Taille
