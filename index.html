@@ -2,31 +2,34 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MémoFlow – Mise en forme de documents Word</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box;margin:0}body{font:14px system-ui,sans-serif;background:#002d6b;color:#151a23;padding:24px}
-.app{display:grid;grid-template-columns:220px 1fr;background:#fff;border-radius:24px;overflow:hidden;max-width:1280px;margin:auto;min-height:92vh}
-aside{padding:28px 18px}h1{font-size:21px;font-style:italic;margin-bottom:34px}h1 span{color:#1a73e8}
-nav a{display:block;padding:12px 18px;border-radius:30px;color:#4b5362;text-decoration:none;margin-bottom:6px}nav a:first-child{background:#1a73e8;color:#fff}
-header{padding:26px 28px 18px}header p{color:#6b7280;margin-top:4px}
-main{background:#f2f4f6;border-radius:24px 0 0 0;padding:22px;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:18px;align-content:start}
-.card{background:#fff;border-radius:14px;padding:20px}.card h3{font-size:15px;font-weight:600;margin-bottom:14px}
-.stats{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}.stats b{font-size:25px;display:block}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-button{border:0;border-radius:12px;background:#1a73e8;color:#fff;font:600 14px system-ui;padding:14px;cursor:pointer;text-align:left}button:disabled{opacity:.4;cursor:default}
-#drop{border:2px dashed #a9c8f5;border-radius:12px;padding:20px;text-align:center;cursor:pointer;margin-bottom:14px}
-#chart{display:flex;align-items:flex-end;gap:5px;height:150px}#chart i{flex:1;max-width:14px;background:#5ea1f7;border-radius:6px;min-height:5px}
-#plan{max-height:340px;overflow:auto}.row{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #eef0f3;align-items:center}.row span{flex:1}
-label{display:flex;gap:8px;margin-bottom:12px}select,input[type=number]{border:1px solid #d8dde5;border-radius:8px;padding:5px}
-#log div{padding:7px 0;border-bottom:1px solid #eef0f3;color:#4b5362}
-@media(max-width:850px){body{padding:8px}.app,main{grid-template-columns:minmax(0,1fr)}aside{padding-bottom:0}}
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}body{font:14px/1.5 Inter,system-ui,sans-serif;background:#f6f7f9;color:#101828;-webkit-font-smoothing:antialiased}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside{background:#fff;border-right:1px solid #eaecf0;padding:24px 14px;position:sticky;top:0;height:100vh}
+h1{font-size:17px;letter-spacing:-.02em;padding:0 12px;margin-bottom:28px}h1 span{color:#2563eb}
+nav a{display:block;padding:9px 12px;border-radius:8px;color:#475467;text-decoration:none;font-weight:500}nav a:hover,nav a:first-child{background:#eff4ff;color:#1d4ed8}
+.app>div{width:100%;max-width:1120px;margin:auto;align-self:start}header{padding:36px 28px 8px}h2{font-size:28px;letter-spacing:-.03em;font-weight:700}header p{color:#667085;margin-top:4px}
+main{padding:20px 28px 40px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.card{background:#fff;border:1px solid #eaecf0;border-radius:14px;padding:20px;box-shadow:0 1px 2px #1018280a}.card h3{font-size:14px;font-weight:600;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;color:#667085}.stats b{font-size:28px;color:#101828;display:block;letter-spacing:-.02em}
+.acts{display:grid;gap:10px;align-self:stretch}
+button{border:1px solid #d0d5dd;border-radius:10px;background:#fff;color:#344054;font:600 14px Inter,system-ui;padding:12px;cursor:pointer;transition:.15s}button:hover{filter:brightness(.97)}
+#dl{background:#2563eb;border-color:#2563eb;color:#fff}button:disabled{opacity:.4;cursor:default}
+#drop{border:1.5px dashed #b2c5f5;background:#f8faff;border-radius:12px;padding:40px 20px;text-align:center;cursor:pointer;margin-bottom:20px;color:#475467}#drop:hover{border-color:#2563eb}
+#chart{display:flex;align-items:flex-end;gap:6px;height:90px}#chart i{flex:1;max-width:16px;background:#84a9ff;border-radius:4px;min-height:3px}
+#plan{max-height:420px;overflow:auto;color:#475467}.row{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid #f2f4f7;align-items:center}.row span{flex:1}
+label{display:flex;gap:10px;margin-bottom:12px;align-items:center;color:#344054}input{accent-color:#2563eb}select,input[type=number]{font:inherit;border:1px solid #d0d5dd;border-radius:8px;padding:5px 8px;background:#fff}
+#log div{padding:8px 0;border-bottom:1px solid #f2f4f7;color:#475467}
+@media(max-width:850px){.app,main{grid-template-columns:minmax(0,1fr)}aside{position:static;height:auto;border:0;padding-bottom:8px}nav{display:flex;overflow:auto}h1{margin-bottom:10px}header,main{padding-left:14px;padding-right:14px}}
 </style></head><body>
 <div class="app">
 <aside><h1><span>≋</span> MémoFlow</h1><nav><a href="#">Tableau de bord</a><a href="#struct">Structure</a><a href="#opts">Réglages</a><a href="#journal">Activité</a></nav></aside>
 <div>
-<header><h2>Bienvenue !</h2><p>Importez un document Word, vérifiez le plan, téléchargez. Le fichier reste sur votre appareil.</p></header>
+<header><h2>Mettez votre mémoire en forme</h2><p>Importez un document Word, vérifiez le plan, téléchargez. Le fichier reste sur votre appareil.</p></header>
 <main>
-<div class="card stats"><div>Titres<b id="sT">0</b></div><div>🟢 Figures<b id="sF">0</b></div><div>🟡 Tableaux<b id="sB">0</b></div><div>🔴 Annexes<b id="sA">0</b></div></div>
-<div class="acts"><button id="imp">＋<br><br>Importer</button><button id="dl" disabled>⬇<br><br>Télécharger</button></div>
+<div class="card stats"><div>Titres<b id="sT">0</b></div><div>Figures<b id="sF">0</b></div><div>Tableaux<b id="sB">0</b></div><div>Annexes<b id="sA">0</b></div></div>
+<div class="acts"><button id="imp">Importer un document</button><button id="dl" disabled>Télécharger en Word</button></div>
 <section class="card" id="struct"><div id="drop">Glissez votre fichier <b>.docx</b> ici ou cliquez</div><input type="file" id="file" accept=".docx" hidden>
 <h3>Paragraphes par partie</h3><div id="chart"></div></section>
 <section class="card" id="opts"><h3>Réglages du modèle</h3>
@@ -62,17 +65,16 @@ function level(p){
  const s=styles[val(kid(kid(p,'pPr'),'pStyle'))]||{};
  if(/^(toc|table of)/i.test(s.name||''))return 0;
  const m=/^heading (\d)/i.exec(s.name||'');if(m)return Math.min(+m[1],4);
- if(t.length>110)return 0;
+ if(t.length>160||/\.{4,}|…{2,}/.test(t))return 0;
  const n=/^(\d+(?:\.\d+){1,3})[.\s)]/.exec(t);if(n)return n[1].split('.').length;
  if(/^(chapitre|partie|annexes?)\b/i.test(t)||/^(introduction|conclusion|r[ée]sum[ée]|abstract|remerciements?|d[ée]dicaces?|r[ée]f[ée]rences|bibliographie|discussion)( g[ée]n[ée]rale| bibliographiques)?\s*$/i.test(t))return 1;
- const runs=all(p,'r').filter(r=>text(r));
- const bold=runs.length&&runs.every(r=>kid(kid(r,'rPr'),'b'));
- return bold&&!/[.;,:]$/.test(t)?(t===t.toUpperCase()?1:3):0;
+ return 0;
 }
 function coverEnd(els){
  for(let i=0;i<Math.min(els.length,90);i++){const e=els[i];
   if(kid(kid(e,'pPr'),'sectPr'))return i+1;
   if(all(e,'br').some(b=>val(b,'type')==='page'))return i+1;
+  if(i>3&&all(e,'pageBreakBefore').length)return i;
   if(i>3&&level(e)===1)return i}
  return 0;
 }
@@ -99,7 +101,7 @@ async function build(){
  const fonts=`<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}" w:eastAsia="${font}"/>`;
  // Styles de titres et de légende (la numérotation existante est conservée)
  const ids={};
- [['heading 1','Titre1',16,'center',0],['heading 2','Titre2',14,'both',1],['heading 3','Titre3',12,'both',2],['heading 4','Titre4',12,'both',3],['caption','Lgende',12,'center']].forEach(([n,id,sz,jc,o])=>{
+ [['heading 1','Titre1',16,'center',0],['heading 2','Titre2',14,'left',1],['heading 3','Titre3',12,'left',2],['heading 4','Titre4',12,'left',3],['caption','Lgende',12,'center']].forEach(([n,id,sz,jc,o])=>{
   const old=all(st,'style').find(s=>(val(kid(s,'name'))||'').toLowerCase()===n);
   ids[n]=old?val(old,'styleId'):id;const num=kid(kid(old,'pPr'),'numPr');
   const s=frag(st,`<w:style w:type="paragraph" w:styleId="${ids[n]}"><w:name w:val="${n}"/><w:next w:val="${val(kid(st.documentElement.firstElementChild,'name'))||'Normal'}"/><w:qFormat/><w:pPr>${o!=null?'<w:keepNext/>':''}<w:spacing w:before="240" w:after="120" w:line="360" w:lineRule="auto"/><w:jc w:val="${jc}"/>${o!=null?`<w:outlineLvl w:val="${o}"/>`:''}</w:pPr><w:rPr>${fonts}<w:b/><w:color w:val="000000"/><w:sz w:val="${sz*2}"/></w:rPr></w:style>`)[0];
@@ -110,6 +112,13 @@ async function build(){
  const cover=els.slice(0,start);let rest=els.slice(start).filter(e=>e!==final);
  // Anciennes coupures de section en portrait
  rest.forEach(e=>{const s=kid(kid(e,'pPr'),'sectPr');if(s&&val(kid(s,'pgSz'),'orient')!=='landscape')s.remove()});
+ rest.forEach(e=>[...e.getElementsByTagName('wp:anchor')].forEach(a=>{if(!a.getElementsByTagName('pic:pic').length||a.getElementsByTagName('wps:wsp').length)return;
+  const n=doc.createElementNS(a.namespaceURI,'wp:inline');[...a.children].filter(c=>['extent','effectExtent','docPr','cNvGraphicFramePr','graphic'].includes(c.localName)).forEach(c=>n.appendChild(c));a.replaceWith(n)}));
+ rest=rest.flatMap(e=>{if(e.nodeName!=='w:p'||!hasPic(e)||!text(e)||all(e,'txbxContent').length)return [e];
+  const p=frag(doc,'<w:p><w:pPr><w:jc w:val="center"/></w:pPr></w:p>')[0];all(e,'r').filter(hasPic).forEach(r=>p.appendChild(r));
+  return CAP.test(text(e))?[p,e]:[e,p]});
+ rest.forEach(e=>all(e,'br').filter(b=>val(b,'type')==='page').forEach(b=>b.remove()));
+ rest=rest.filter(e=>e.nodeName!=='w:p'||text(e)||['drawing','pict','object','fldChar','instrText','fldSimple','sectPr','sym'].some(n=>all(e,n).length)||e.getElementsByTagName('m:oMath').length||e.previousElementSibling?.nodeName==='w:tbl');
  const runStyle=(r,sz)=>{const x=pr(r,'rPr');put(x,fonts,R_ORDER);put(x,`<w:sz w:val="${sz*2}"/>`,R_ORDER);put(x,`<w:szCs w:val="${sz*2}"/>`,R_ORDER)};
  rest.forEach(e=>{
   if(e.nodeName==='w:tbl'){const t=kid(e,'tblPr');put(t,'<w:jc w:val="center"/>',T_ORDER);
@@ -119,10 +128,12 @@ async function build(){
   if(e.nodeName!=='w:p')return;
   const pp=pr(e,'pPr'),sn=(styles[val(kid(pp,'pStyle'))]||{}).name||'',l=levels.get(e)||0,t=text(e),cap=CAP.exec(t);
   if(/^(toc|table of)/i.test(sn))return;
+  if(!l&&/^heading/i.test(sn))kid(pp,'pStyle')?.remove();
   if(l||cap){
    put(pp,`<w:pStyle w:val="${ids[l?'heading '+l:'caption']}"/>`,P_ORDER);
    ['spacing','ind','jc','outlineLvl','pageBreakBefore'].forEach(n=>kid(pp,n)?.remove());
    all(e,'r').forEach(r=>kid(r,'rPr')?.remove());
+   if(l&&/^(\d+[.)]|[IVX]+[.)\-]|chapitre|annexe)/i.test(t))put(pp,'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="0"/></w:numPr>',P_ORDER);
    if(l===1&&($('oP').checked||/^annexe/i.test(t)))put(pp,'<w:pageBreakBefore/>',P_ORDER);
    if(cap&&!hasPic(e)&&!all(e,'instrText').length&&!all(e,'fldSimple').length&&!all(e,'txbxContent').length){
     const k=cap[1][0].toUpperCase()+cap[1].slice(1).toLowerCase();
@@ -162,7 +173,9 @@ async function build(){
   add('SOMMAIRE','TOC \\o "1-3" \\h \\z',rest.filter(e=>levels.get(e)).map(text));
   ['Figure','Tableau'].forEach(k=>{const c=rest.map(text).filter(t=>CAP.exec(t)?.[1].toLowerCase()===k.toLowerCase());if(c.length)add(`LISTE DES ${k.toUpperCase()}${k==='Tableau'?'X':'S'}`,`TOC \\h \\z \\c "${k}"`,c)})}
  const out=[...cover];
- if(start&&!kid(kid(cover.at(-1),'pPr'),'sectPr'))out.push(brk(sect('',1984,false,true)));
+ const first=a=>a[0]&&kid(kid(a[0],'pPr'),'pageBreakBefore')?.remove();
+ first(front.length?front:lists);first(main);
+ if(start&&!kid(kid(cover.at(-1),'pPr'),'sectPr')){const last=cover.at(-1),s=sect('',1984,false,true);last.nodeName==='w:p'?put(pr(last,'pPr'),s,P_ORDER):out.push(brk(s))}
  else if(start){const s=kid(kid(cover.at(-1),'pPr'),'sectPr');all(s,'footerReference').forEach(n=>n.remove())}
  // La page de garde se termine par une section : on retire le saut de page en double
  if(start)all(cover.at(-1),'br').filter(b=>val(b,'type')==='page').forEach(b=>b.remove());
