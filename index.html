@@ -83,8 +83,9 @@ const CAP=/^(figure|tableau|photo|carte|graphique)\s*(?:n°\s*)?\d+\s*[:.\-–]\
 function level(p){
  const t=text(p);if(!t||p.nodeName!=='w:p'||hasPic(p)||CAP.test(t))return 0;
  const s=styles[val(kid(kid(p,'pPr'),'pStyle'))]||{};
- if(/^(toc|table of)/i.test(s.name||''))return 0;
+ if(/^(toc|table of)/i.test(s.name||'')||LISTE.test(nom(t)))return 0;
  const m=/^heading (\d)/i.exec(s.name||'');if(m)return Math.min(+m[1],4);
+ if(/^(revue de (la )?litt|cadre (m[ée]thodo|th[ée]orique)|mat[ée]riels? et m[ée]thodes|m[ée]thodologie$|pr[ée]sentation des r[ée]sultats et |sigles|liste des (sigles|abr))/i.test(t)&&t.length<80)return 1;
  if(t.length>110)return 0;
  const n=/^(\d+(?:\.\d+){1,3})[.\s)]/.exec(t);if(n)return n[1].split('.').length;
  if(/^(chapitre|partie|annexes?)\b/i.test(t)||/^(introduction|conclusion|r[ée]sum[ée]|abstract|remerciements?|d[ée]dicaces?|r[ée]f[ée]rences|bibliographie|discussion)( g[ée]n[ée]rale| bibliographiques)?\s*$/i.test(t))return 1;
@@ -93,6 +94,7 @@ function level(p){
  return bold&&!/[.;,:]$/.test(t)?(t===t.toUpperCase()?1:3):0;
 }
 function coverEnd(els){
+ const d=els.findIndex(e=>DEB.test(text(e)));if(d>0&&d<250)return d;
  for(let i=0;i<Math.min(els.length,90);i++){const e=els[i];
   if(kid(kid(e,'pPr'),'sectPr'))return i+1;
   if(all(e,'br').some(b=>val(b,'type')==='page'))return i+1;
@@ -119,96 +121,186 @@ async function load(f){
   const doc=xml(await z.file('word/document.xml').async('string'));
   styles={};all(xml(await z.file('word/styles.xml').async('string')),'style').forEach(s=>styles[val(s,'styleId')]={name:val(kid(s,'name'))});
   const els=[...all(doc,'body')[0].children],start=coverEnd(els);
-  items=[];const parts=[0],titres=['Avant le premier chapitre'];let figs=0,tabs=0;
+  items=[];const parts=[0],titres=['Avant le premier chapitre'];let figs=0,tabs=0,dedic=false;
   els.forEach((e,i)=>{if(e.nodeName==='w:tbl')tabs++;figs+=e.getElementsByTagName('wp:inline').length;
-   if(i<start)return;const l=level(e);if(l)items.push({i,l,t:text(e)});if(l===1){parts.push(0);titres.push(text(e))}parts[parts.length-1]++});
+   if(i<start)return;let l=level(e);const t0=text(e);if(dedic&&!/^(remerciements?|r[ée]sum[ée]|abstract|sommaire|introduction|sigles)/i.test(t0))l=0;else if(l===1)dedic=/^d[ée]dicace/i.test(t0);if(l)items.push({i,l,t:text(e)});if(l===1){parts.push(0);titres.push(text(e))}parts[parts.length-1]++});
   compter('sT',items.length);compter('sF',figs);compter('sB',tabs);compter('sA',items.filter(x=>/^annexe/i.test(x.t)).length);
   const max=Math.max(...parts,1);
   $('chart').innerHTML=parts.map((n,k)=>n?`<div class="part"><span>${esc(titres[k])}</span><i style="width:${n/max*100}%"></i><b>${n}</b></div>`:'').join('');
   $('cherche').value='';
-  $('plan').innerHTML=items.map((x,k)=>`<div class="row" style="padding-left:${(x.l-1)*18}px"><span>${esc(x.t)}</span><select data-k="${k}">${['Texte','Titre 1','Titre 2','Titre 3','Titre 4'].map((n,v)=>`<option value="${v}"${v===x.l?' selected':''}>${n}</option>`).join('')}</select></div>`).join('')||'Aucun titre détecté.';
+  $('plan').innerHTML=items.map((x,k)=>`<div class="row" style="padding-left:${(x.l-1)*18}px"><span>${esc(x.t)}</span><select data-k="${k}">${['Texte','Chapitre / Titre 1','Titre 2','Titre 3','Titre 4 ➤'].map((n,v)=>`<option value="${v}"${v===x.l?' selected':''}>${n}</option>`).join('')}</select></div>`).join('')||'Aucun titre détecté.';
   $('dl').disabled=false;etape(1);zone('✅',name,'Vérifiez le plan, puis téléchargez. Cliquez pour changer de fichier.');
   log('Document importé : '+name);
  }catch(e){etape(0);zone('⚠️','Import impossible',e.message,'err');log('Erreur : '+e.message)}
 }
+const nom=t=>t.replace(/\s+/g,' ').trim().replace(/\s*:$/,'');
+const DEB=/^(d[ée]dicaces?|remerciements?|sommaire|r[ée]sum[ée]|abstract|introduction( g[ée]n[ée]rale)?)\s*:?$/i;
+const LISTE=/^(sommaire|table des mati[èe]res|listes? des (tableaux|figures|illustrations))$/i;
+const genre=t=>/^(d[ée]dicaces?|remerciements?|r[ée]sum[ée]|abstract|sigles|abr[ée]viations|listes? des (sigles|abr[ée]viations|acronymes))/i.test(nom(t))?'front':/^(introduction|discussion|conclusion|r[ée]f[ée]rences|bibliographie|annexes?)\b/i.test(nom(t))?'simple':'chapitre';
+const vide=e=>e&&e.nodeName==='w:p'&&!text(e)&&!['drawing','pict','object','fldChar','fldSimple','sectPr','br','sym'].some(n=>all(e,n).length);
+function couper(p,re){const ts=all(p,'t'),m=re.exec(ts.map(t=>t.textContent).join(''));if(!m)return;let n=m[0].length;
+ for(const t of ts){const k=Math.min(n,t.textContent.length);t.textContent=t.textContent.slice(k);n-=k;if(!n)break}
+ for(const t of all(p,'tab')){if(t.parentNode.nodeName==='w:r')t.remove()}}
+
 async function build(){
  const z=await JSZip.loadAsync(buf),read=n=>z.file(n).async('string'),save=(n,d)=>z.file(n,new XMLSerializer().serializeToString(d));
  const doc=xml(await read('word/document.xml')),st=xml(await read('word/styles.xml')),body=all(doc,'body')[0];
  const font=$('oF').value,size=Math.min(14,Math.max(10,+$('oT').value||12));
  const fonts=`<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}" w:eastAsia="${font}"/>`;
- const ids={};
- [['heading 1','Titre1',16,'center',0],['heading 2','Titre2',14,'both',1],['heading 3','Titre3',12,'both',2],['heading 4','Titre4',12,'both',3],['caption','Lgende',12,'center']].forEach(([n,id,sz,jc,o])=>{
-  const old=all(st,'style').find(s=>(val(kid(s,'name'))||'').toLowerCase()===n);
-  ids[n]=old?val(old,'styleId'):id;const num=kid(kid(old,'pPr'),'numPr');
-  const s=frag(st,`<w:style w:type="paragraph" w:styleId="${ids[n]}"><w:name w:val="${n}"/><w:next w:val="${val(kid(st.documentElement.firstElementChild,'name'))||'Normal'}"/><w:qFormat/><w:pPr>${o!=null?'<w:keepNext/>':''}<w:spacing w:before="240" w:after="120" w:line="360" w:lineRule="auto"/><w:jc w:val="${jc}"/>${o!=null?`<w:outlineLvl w:val="${o}"/>`:''}</w:pPr><w:rPr>${fonts}<w:b/><w:color w:val="000000"/><w:sz w:val="${sz*2}"/></w:rPr></w:style>`)[0];
-  if(num)put(kid(s,'pPr'),new XMLSerializer().serializeToString(num),P_ORDER);
+ let rels=await read('word/_rels/document.xml.rels'),types=await read('[Content_Types].xml');
+ const partie=(fichier,type,genreRel,id)=>{if(!rels.includes(`Target="${fichier}"`))rels=rels.replace('</Relationships>',`<Relationship Id="${id}" Type="${R}/${genreRel}" Target="${fichier}"/></Relationships>`);
+  if(!types.includes('/word/'+fichier))types=types.replace('</Types>',`<Override PartName="/word/${fichier}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${type}+xml"/></Types>`)};
+
+ // Styles
+ const ids={},points='<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9060"/></w:tabs>';
+ [['heading 1','Titre1',14,'<w:b/>','<w:keepNext/>','<w:outlineLvl w:val="0"/>'],['heading 2','Titre2',14,'<w:b/>','<w:keepNext/>','<w:outlineLvl w:val="1"/>'],
+  ['heading 3','Titre3',12,'<w:b/>','<w:keepNext/>','<w:outlineLvl w:val="2"/>'],['heading 4','Titre4',12,'<w:b/>','<w:keepNext/>','<w:outlineLvl w:val="3"/>'],
+  ['caption','Lgende',12,'<w:i/>','',''],['toc 1','TM1',12,'<w:b/>','',''],['toc 2','TM2',12,'<w:b/>','',''],['table of figures','Tabledesillustrations',11,'<w:i/>','','']].forEach(([n,id,sz,gras,garde,niv])=>{
+  const old=all(st,'style').find(s=>(val(kid(s,'name'))||'').toLowerCase()===n);ids[n]=old?val(old,'styleId'):id;
+  const toc=/toc|table/.test(n);
+  const s=frag(st,`<w:style w:type="paragraph" w:styleId="${ids[n]}"><w:name w:val="${n}"/><w:qFormat/><w:pPr>${garde}${toc?points:''}<w:spacing w:before="0" w:after="${toc?60:0}" w:line="${toc?276:360}" w:lineRule="auto"/>${n==='toc 2'?'<w:ind w:left="220"/>':''}<w:jc w:val="${toc?'left':'both'}"/>${niv}</w:pPr><w:rPr>${fonts}${gras}<w:color w:val="000000"/><w:sz w:val="${sz*2}"/><w:szCs w:val="${sz*2}"/></w:rPr></w:style>`)[0];
   old?old.replaceWith(s):st.documentElement.appendChild(s)});
+
+ // Numérotation : CHAPITRE n, n.n, n.n.n et puces ➤
+ const num=z.file('word/numbering.xml')?xml(await read('word/numbering.xml')):xml(`<w:numbering xmlns:w="${W}"/>`);
+ const puces=new Set();
+ all(num,'num').forEach(n=>{const a=all(num,'abstractNum').find(x=>val(x,'abstractNumId')===val(kid(n,'abstractNumId')));
+  if(a&&val(kid(kid(a,'lvl'),'numFmt'))==='bullet')puces.add(val(n,'numId'))});
+ const lvl=(i,fmt,txt,g,h)=>`<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${txt}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${g}" w:hanging="${h}"/></w:pPr></w:lvl>`;
+ const fleche=(i,g)=>lvl(i,'bullet','➤',g,360);
+ if(!all(num,'num').some(n=>val(n,'numId')==='900')){
+  const premier=all(num,'num')[0]||null;
+  frag(num,`<w:abstractNum w:abstractNumId="900">${lvl(0,'decimal','CHAPITRE %1',1800,1800)}${lvl(1,'decimal','%1.%2',576,576)}${lvl(2,'decimal','%1.%2.%3',720,720)}${fleche(3,720)}</w:abstractNum><w:abstractNum w:abstractNumId="901">${fleche(0,720)}${fleche(1,1440)}${fleche(2,2160)}</w:abstractNum>`).forEach(x=>num.documentElement.insertBefore(x,premier));
+  frag(num,'<w:num w:numId="900"><w:abstractNumId w:val="900"/></w:num><w:num w:numId="901"><w:abstractNumId w:val="901"/></w:num>').forEach(x=>num.documentElement.appendChild(x))}
+ partie('numbering.xml','numbering','numbering','rIdNumMF');
+
  const els=[...body.children],final=kid(body,'sectPr'),start=$('oC').checked?coverEnd(els):0;
  const levels=new Map(items.map((x,k)=>[els[x.i],+document.querySelector(`[data-k="${k}"]`).value]));
  const cover=els.slice(0,start);let rest=els.slice(start).filter(e=>e!==final);
- rest.forEach(e=>{const s=kid(kid(e,'pPr'),'sectPr');if(s&&val(kid(s,'pgSz'),'orient')!=='landscape')s.remove()});
- const runStyle=(r,sz)=>{const x=pr(r,'rPr');put(x,fonts,R_ORDER);put(x,`<w:sz w:val="${sz*2}"/>`,R_ORDER);put(x,`<w:szCs w:val="${sz*2}"/>`,R_ORDER)};
+ while(cover.length&&vide(cover.at(-1)))cover.pop();
+
+ // Ancien sommaire et anciennes listes : retirés puis reconstruits
+ const sommaire=$('oS').checked;
+ if(sommaire){const champs=[];
+  rest=rest.filter(e=>{let dedans=champs.some(c=>/^\s*TOC/.test(c.i));
+   [...e.getElementsByTagName('*')].forEach(n=>{if(n.nodeName==='w:fldChar'){const t=val(n,'fldCharType');if(t==='begin')champs.push({i:''});if(t==='end')champs.pop()}
+    else if(n.nodeName==='w:instrText'&&champs.length){champs.at(-1).i+=n.textContent;if(/^\s*TOC/.test(champs.at(-1).i))dedans=true}});
+   const s=(styles[val(kid(kid(e,'pPr'),'pStyle'))]||{}).name||'';
+   const bloc=e.nodeName==='w:sdt'&&(all(e,'instrText').some(n=>/TOC/.test(n.textContent))||all(e,'docPartGallery').some(n=>/Contents/.test(val(n))));
+   return !(dedans||bloc||/^(toc|table of)/i.test(s)||LISTE.test(nom(text(e))))})}
+
+ // Nettoyage : sauts de page manuels, sections portrait, lignes vides
+ rest.forEach(e=>{const pp=kid(e,'pPr'),s=kid(pp,'sectPr');if(s&&val(kid(s,'pgSz'),'orient')!=='landscape')s.remove();
+  kid(pp,'pageBreakBefore')?.remove();all(e,'br').filter(b=>val(b,'type')==='page').forEach(b=>b.remove())});
+ rest=rest.filter((e,i)=>!(vide(e)&&vide(rest[i-1])));
+ // « CHAPITRE 1 » seul sur sa ligne : le titre est le paragraphe suivant
+ for(let i=0;i<rest.length;i++){if(/^chapitre\s*[\divx]+\s*[:.\-–]?$/i.test(text(rest[i]))){let j=i+1;while(vide(rest[j]))j++;if(rest[j]){levels.set(rest[j],1);levels.delete(rest[i]);rest.splice(i,j-i)}}}
+ const h1=e=>levels.get(e)===1;
+ rest=rest.filter((e,i)=>{if(!vide(e))return true;let a=i-1,b=i+1;while(vide(rest[a]))a--;while(vide(rest[b]))b++;return !(rest[a]&&h1(rest[a]))&&!(rest[b]&&h1(rest[b]))});
+
+ const runStyle=(r,sz)=>{const x=pr(r,'rPr');put(x,fonts,R_ORDER);if(sz){put(x,`<w:sz w:val="${sz*2}"/>`,R_ORDER);put(x,`<w:szCs w:val="${sz*2}"/>`,R_ORDER)}};
+ const titres=[],legendes=[],chapitres=[];let chapitre=false,nChap=0,n2=0,dedicace=false,saut=false,signet=0;
  rest.forEach(e=>{
   if(e.nodeName==='w:tbl'){const t=kid(e,'tblPr');put(t,'<w:jc w:val="center"/>',T_ORDER);
-   put(t,`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:color="000000"/>`).join('')}</w:tblBorders>`,T_ORDER);
+   if(!kid(t,'tblStyle')&&!kid(t,'tblBorders'))put(t,`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:color="000000"/>`).join('')}</w:tblBorders>`,T_ORDER);
    all(e,'p').forEach(p=>put(pr(p,'pPr'),'<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>',P_ORDER));
-   all(e,'r').forEach(r=>runStyle(r,11));return}
+   all(e,'r').forEach(r=>runStyle(r,kid(kid(r,'rPr'),'sz')?0:11));return}
   if(e.nodeName!=='w:p')return;
-  const pp=pr(e,'pPr'),sn=(styles[val(kid(pp,'pStyle'))]||{}).name||'',l=levels.get(e)||0,t=text(e),cap=CAP.exec(t);
-  if(/^(toc|table of)/i.test(sn))return;
-  if(l||cap){
-   put(pp,`<w:pStyle w:val="${ids[l?'heading '+l:'caption']}"/>`,P_ORDER);
-   ['spacing','ind','jc','outlineLvl','pageBreakBefore'].forEach(n=>kid(pp,n)?.remove());
+  const pp=pr(e,'pPr'),l=levels.get(e)||0,cap=CAP.exec(text(e));
+  if(saut&&!vide(e)){put(pp,'<w:pageBreakBefore/>',P_ORDER);saut=false}
+  if(l){
+   const g=l===1?genre(text(e)):'';
+   put(pp,`<w:pStyle w:val="${ids['heading '+l]}"/>`,P_ORDER);
+   ['numPr','spacing','ind','jc','outlineLvl','rPr'].forEach(n=>kid(pp,n)?.remove());
    all(e,'r').forEach(r=>kid(r,'rPr')?.remove());
-   if(l===1&&($('oP').checked||/^annexe/i.test(t)))put(pp,'<w:pageBreakBefore/>',P_ORDER);
-   if(cap&&!hasPic(e)&&!all(e,'instrText').length&&!all(e,'fldSimple').length&&!all(e,'txbxContent').length){
-    const k=cap[1][0].toUpperCase()+cap[1].slice(1).toLowerCase();
-    [...e.children].forEach(c=>c!==pp&&c.remove());
-    frag(doc,`<w:r><w:t xml:space="preserve">${k} </w:t></w:r><w:fldSimple w:instr=" SEQ ${k} \\* ARABIC "><w:r><w:t>${t.match(/\d+/)[0]}</w:t></w:r></w:fldSimple><w:r><w:t xml:space="preserve"> : ${esc(t.slice(cap[0].length))}</w:t></w:r>`).forEach(n=>e.appendChild(n))}
+   if(l===1){dedicace=/^d[ée]dicace/i.test(nom(text(e)));chapitre=g==='chapitre';if(g==='chapitre')couper(e,/^\s*(chapitre\s*[\divx]+\s*[:.\-–]?\s*|[IVX]+\s*[.\-–]\s*)?/i)}
+   else if(l<4)couper(e,/^\s*(\d+(\.\d+)+\.?|\d+[.)])?\s*/);
+   else couper(e,/^\s*[➤•\-]?\s*/);
+   const numero=l===4?901:chapitre?900:0;
+   put(pp,`<w:numPr><w:ilvl w:val="${numero===900?l-1:0}"/><w:numId w:val="${numero}"/></w:numPr>`,P_ORDER);
+   let etiquette='';
+   if(chapitre&&l===1){etiquette='CHAPITRE '+(++nChap);n2=0}else if(chapitre&&l===2)etiquette=nChap+'.'+(++n2);
+   if(g==='chapitre'){chapitres.push(e);put(pp,'<w:jc w:val="center"/>',P_ORDER);put(pp,'<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>',P_ORDER);all(e,'r').forEach(r=>runStyle(r,16));saut=true}
+   if(g==='front')put(pp,'<w:jc w:val="center"/>',P_ORDER);
+   if(l===1&&g!=='chapitre'&&($('oP').checked||g!=='simple'))put(pp,'<w:pageBreakBefore/>',P_ORDER);
+   if(l<3){const id='_TocMF'+(++signet);
+    e.insertBefore(frag(doc,`<w:bookmarkStart w:id="${9000+signet}" w:name="${id}"/>`)[0],pp.nextSibling);e.appendChild(frag(doc,`<w:bookmarkEnd w:id="${9000+signet}"/>`)[0]);
+    titres.push({id,l,t:text(e),etiquette})}
    return}
+  if(cap&&!hasPic(e)){
+   put(pp,`<w:pStyle w:val="${ids.caption}"/>`,P_ORDER);['numPr','spacing','ind','jc'].forEach(n=>kid(pp,n)?.remove());
+   all(e,'r').forEach(r=>kid(r,'rPr')?.remove());
+   const k=cap[1][0].toUpperCase()+cap[1].slice(1).toLowerCase();
+   if(!['instrText','fldSimple','txbxContent','drawing'].some(n=>all(e,n).length)){const t=text(e);[...e.children].forEach(c=>c!==pp&&c.remove());
+    frag(doc,`<w:r><w:t xml:space="preserve">${k} </w:t></w:r><w:fldSimple w:instr=" SEQ ${k} \\* ARABIC "><w:r><w:t>${t.match(/\d+/)[0]}</w:t></w:r></w:fldSimple><w:r><w:t xml:space="preserve"> : ${esc(t.slice(cap[0].length))}</w:t></w:r>`).forEach(n=>e.appendChild(n))}
+   const id='_TocMF'+(++signet);e.insertBefore(frag(doc,`<w:bookmarkStart w:id="${9000+signet}" w:name="${id}"/>`)[0],pp.nextSibling);e.appendChild(frag(doc,`<w:bookmarkEnd w:id="${9000+signet}"/>`)[0]);
+   legendes.push({id,k,t:text(e)});return}
   if(hasPic(e)){put(pp,'<w:jc w:val="center"/>',P_ORDER);kid(pp,'ind')?.remove();return}
   if(all(e,'drawing').length||all(e,'pict').length)return;
-  if(!kid(pp,'numPr')&&!/list/i.test(sn))kid(pp,'ind')?.remove();
-  put(pp,'<w:spacing w:before="0" w:after="120" w:line="360" w:lineRule="auto"/>',P_ORDER);
-  const source=/^source\s*:/i.test(t);put(pp,`<w:jc w:val="${source?'center':'both'}"/>`,P_ORDER);
-  all(e,'r').forEach(r=>runStyle(r,source?10:size))});
+  const n=kid(pp,'numPr'),sn=(styles[val(kid(pp,'pStyle'))]||{}).name||'';
+  if(n){const id=val(kid(n,'numId'));if(puces.has(id)){const i=Math.min(2,+val(kid(n,'ilvl'))||0);put(pp,`<w:numPr><w:ilvl w:val="${i}"/><w:numId w:val="901"/></w:numPr>`,P_ORDER);kid(pp,'ind')?.remove()}}
+  else if(!/list/i.test(sn)&&!/^(r[ée]f|biblio)/i.test(sn))kid(pp,'ind')?.remove();
+  put(pp,'<w:spacing w:before="0" w:after="0" w:line="360" w:lineRule="auto"/>',P_ORDER);
+  const source=/^sources?\s*:/i.test(text(e)),jc=val(kid(pp,'jc'));
+  if(dedicace)put(pp,'<w:jc w:val="center"/>',P_ORDER);else if(source||!['center','right','end'].includes(jc))put(pp,'<w:jc w:val="both"/>',P_ORDER);
+  all(e,'r').forEach(r=>{runStyle(r,dedicace?18:size);const x=kid(r,'rPr');if(source||dedicace)put(x,'<w:i/>',R_ORDER);if(dedicace)put(x,'<w:b/>',R_ORDER)})});
+
+ // Images trop larges, puis position des légendes
  rest.forEach(e=>[...e.getElementsByTagName('wp:inline')].forEach(d=>{const x=d.getElementsByTagName('wp:extent')[0],k=5759000/x.getAttribute('cx');
   if(k<1)[x,...d.getElementsByTagName('a:ext')].forEach(n=>{if(n.getAttribute('cx')){n.setAttribute('cx',Math.round(n.getAttribute('cx')*k));n.setAttribute('cy',Math.round(n.getAttribute('cy')*k))}})}));
  for(let i=0;i<rest.length;i++){const e=rest[i],c=CAP.exec(text(e));if(!c||e.nodeName!=='w:p'||hasPic(e))continue;
-  const a=rest[i-1],b=rest[i+1],tab=/tableau/i.test(c[1]),pic=x=>x&&x.nodeName==='w:p'&&hasPic(x),tb=x=>x?.nodeName==='w:tbl';
-  if(!tab&&pic(b)&&!pic(a)){put(pr(b,'pPr'),'<w:keepNext/>',P_ORDER);rest.splice(i,2,b,e);i++}
-  else if(tab&&tb(a)&&!tb(b)){rest.splice(i-1,2,e,a);put(pr(e,'pPr'),'<w:keepNext/>',P_ORDER)}
-  else if(tab)put(pr(e,'pPr'),'<w:keepNext/>',P_ORDER);
+  const a=rest[i-1],b=rest[i+1],pic=x=>x&&x.nodeName==='w:p'&&hasPic(x);
+  if(/tableau/i.test(c[1]))put(pr(e,'pPr'),'<w:keepNext/>',P_ORDER);
+  else if(pic(b)&&!pic(a)){put(pr(b,'pPr'),'<w:keepNext/>',P_ORDER);rest.splice(i,2,b,e);i++}
   else if(pic(a))put(pr(a,'pPr'),'<w:keepNext/>',P_ORDER)}
- if($('oA').checked){let on=false;const ann=[],other=[];rest.forEach(e=>{if(levels.get(e)===1)on=/^annexe/i.test(text(e));(on?ann:other).push(e)});rest=other.concat(ann)}
- z.file('word/footerMF.xml',`<?xml version="1.0" encoding="UTF-8"?><w:ftr xmlns:w="${W}"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>`);
- let rels=await read('word/_rels/document.xml.rels'),types=await read('[Content_Types].xml');
- if(!rels.includes('rIdMF'))z.file('word/_rels/document.xml.rels',rels.replace('</Relationships>',`<Relationship Id="rIdMF" Type="${R}/footer" Target="footerMF.xml"/></Relationships>`));
- if(!types.includes('footerMF'))z.file('[Content_Types].xml',types.replace('</Types>','<Override PartName="/word/footerMF.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'));
- const sect=(num,left,foot,border)=>`<w:sectPr>${foot?'<w:footerReference w:type="default" r:id="rIdMF"/>':''}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="${left}" w:header="709" w:footer="709" w:gutter="0"/>${border?`<w:pgBorders w:offsetFrom="page">${['top','left','bottom','right'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="24" w:color="auto"/>`).join('')}</w:pgBorders>`:''}${num}</w:sectPr>`;
- const brk=s=>frag(doc,`<w:p><w:pPr>${s}</w:pPr></w:p>`)[0];
- const intro=rest.findIndex(e=>levels.get(e)===1&&/introduction/i.test(text(e)));
- const front=intro>0?rest.slice(0,intro):[],main=intro>0?rest.slice(intro):rest;
+ if($('oA').checked){let on=false;const ann=[],other=[];rest.forEach(e=>{if(h1(e))on=/^annexe/i.test(nom(text(e)));(on?ann:other).push(e)});rest=other.concat(ann)}
+
+ // Pied de page : numéro encadré de deux filets gris, à droite
+ const filet=s=>`w:val="single" w:sz="${s}" w:space="1" w:color="A5A5A5"`;
+ z.file('word/footerMF.xml',`<?xml version="1.0" encoding="UTF-8"?><w:ftr xmlns:w="${W}"><w:p><w:pPr><w:pBdr><w:top ${filet(12)}/><w:bottom ${filet(36)}/></w:pBdr><w:ind w:left="8280"/><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>`);
+ partie('footerMF.xml','footer','footer','rIdMF');
+ const pied=/Id="([^"]+)"[^>]*Target="footerMF.xml"/.exec(rels)[1];
+ const sect=(pg,left,cotes,foot=true)=>`<w:sectPr>${foot?`<w:footerReference w:type="default" r:id="${pied}"/>`:''}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="${left}" w:header="709" w:footer="709" w:gutter="0"/>${cotes.length?`<w:pgBorders w:offsetFrom="page">${cotes.map(s=>`<w:${s} w:val="single" w:sz="4" w:space="24" w:color="auto"/>`).join('')}</w:pgBorders>`:''}${pg}</w:sectPr>`;
+ const fermer=(liste,s)=>{if(!liste.length)return liste;kid(kid(liste[0],'pPr'),'pageBreakBefore')?.remove();
+  let d=liste.at(-1);if(d.nodeName!=='w:p'||kid(kid(d,'pPr'),'sectPr')){d=frag(doc,'<w:p/>')[0];liste.push(d)}put(pr(d,'pPr'),s,P_ORDER);return liste};
+
+ let debut=rest.findIndex(e=>h1(e)&&/^introduction/i.test(nom(text(e))));
+ if(debut<0)debut=rest.findIndex(e=>h1(e)&&genre(text(e))==='chapitre');
+ let front=debut>0?rest.slice(0,debut):[];const main=debut>0?rest.slice(debut):rest;
+
+ // Sommaire (niveaux 1 et 2) et listes
  const lists=[];
- if($('oS').checked&&!all(doc,'instrText').some(n=>/^\s*TOC/.test(n.textContent))){
-  const add=(title,code,entries)=>{lists.push(...frag(doc,`<w:p><w:pPr><w:pageBreakBefore/><w:jc w:val="center"/></w:pPr><w:r><w:rPr>${fonts}<w:b/><w:sz w:val="32"/></w:rPr><w:t>${title}</w:t></w:r></w:p><w:p><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${entries.map(t=>`<w:r><w:t>${esc(t)}</w:t><w:br/></w:r>`).join('')}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`))};
-  add('SOMMAIRE','TOC \\o "1-3" \\h \\z',rest.filter(e=>levels.get(e)).map(text));
-  ['Figure','Tableau'].forEach(k=>{const c=rest.map(text).filter(t=>CAP.exec(t)?.[1].toLowerCase()===k.toLowerCase());if(c.length)add(`LISTE DES ${k.toUpperCase()}${k==='Tableau'?'X':'S'}`,`TOC \\h \\z \\c "${k}"`,c)})}
+ if(sommaire&&titres.length){
+  const titre=(t,nouvelle)=>`<w:p><w:pPr>${nouvelle?'<w:pageBreakBefore/>':''}<w:spacing w:before="240" w:after="120"/></w:pPr><w:r><w:rPr>${fonts}<w:sz w:val="24"/></w:rPr><w:t>${t}</w:t></w:r></w:p>`;
+  const champ=(t,code,entrees,style)=>{if(!entrees.length)return;lists.push(...frag(doc,t+entrees.map((x,i)=>`<w:p><w:pPr><w:pStyle w:val="${style(x)}"/>${x.etiquette?'<w:tabs><w:tab w:val="left" w:pos="'+(x.l===1?1500:800)+'"/><w:tab w:val="right" w:leader="dot" w:pos="9060"/></w:tabs>':''}</w:pPr>${i?'':`<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>`}<w:hyperlink w:anchor="${x.id}">${x.etiquette?`<w:r><w:t>${x.etiquette}</w:t><w:tab/></w:r>`:''}<w:r><w:t xml:space="preserve">${esc(x.t)}</w:t><w:tab/></w:r><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> PAGEREF ${x.id} \\h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>–</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:hyperlink>${i===entrees.length-1?'<w:r><w:fldChar w:fldCharType="end"/></w:r>':''}</w:p>`).join('')))};
+  champ(titre('SOMMAIRE',true),'TOC \\o "1-2" \\h \\z',titres,x=>ids['toc '+x.l]);
+  let nouvelle=true;
+  [['Tableau','Liste des Tableaux'],['Figure','Liste des Figures']].forEach(([k,t])=>{const c=legendes.filter(x=>x.k===k);if(c.length){champ(titre(t,nouvelle),`TOC \\h \\z \\c "${k}"`,c,()=>ids['table of figures']);nouvelle=false}})}
+ const sigles=front.findIndex(e=>h1(e)&&/sigle|abr[ée]v|acronyme/i.test(text(e)));
+ front.splice(sigles<0?front.length:sigles,0,...lists);
+
  const out=[...cover];
- if(start&&!kid(kid(cover.at(-1),'pPr'),'sectPr'))out.push(brk(sect('',1984,false,true)));
- else if(start){const s=kid(kid(cover.at(-1),'pPr'),'sectPr');all(s,'footerReference').forEach(n=>n.remove())}
- if(start)all(cover.at(-1),'br').filter(b=>val(b,'type')==='page').forEach(b=>b.remove());
- if(front.length||lists.length)out.push(...front,...lists,brk(sect('<w:pgNumType w:fmt="lowerRoman" w:start="1"/>',1984,true)));
- out.push(...main,frag(doc,sect('<w:pgNumType w:fmt="decimal" w:start="1"/>',1418,true))[0]);
+ if(cover.length){const s=kid(kid(cover.at(-1),'pPr'),'sectPr');
+  if(s)all(s,'footerReference').forEach(n=>n.remove());else fermer(out,sect('',1984,['top','left','bottom','right'],false));
+  all(cover.at(-1),'br').filter(b=>val(b,'type')==='page').forEach(b=>b.remove())}
+ let romain='<w:pgNumType w:fmt="lowerRoman" w:start="1"/>';
+ if(front.length&&h1(front[0])&&/^d[ée]dicace/i.test(nom(text(front[0])))){
+  let fin=front.findIndex((e,i)=>i&&(h1(e)||lists.includes(e)));if(fin<0)fin=front.length;
+  out.push(...fermer(front.slice(0,fin),sect(romain,1984,['top','bottom'])));front=front.slice(fin);romain='<w:pgNumType w:fmt="lowerRoman"/>'}
+ out.push(...fermer(front,sect(romain,1418,[])));
+ if(main.length)kid(kid(main[0],'pPr'),'pageBreakBefore')?.remove();
+ out.push(...main,frag(doc,sect('<w:pgNumType w:fmt="decimal" w:start="1"/>',1418,[]))[0]);
  body.textContent='';out.forEach(e=>body.appendChild(e));
+ chapitres.forEach(e=>{const prec=e.previousElementSibling,coupe=prec&&kid(kid(prec,'pPr'),'sectPr');
+  body.insertBefore(frag(doc,`<w:p><w:pPr>${coupe?'':'<w:pageBreakBefore/>'}<w:spacing w:before="0" w:after="5400"/></w:pPr></w:p>`)[0],e)});
  if(z.file('word/settings.xml')){const s=xml(await read('word/settings.xml')),root=s.documentElement;
   if(!kid(root,'updateFields')){root.insertBefore(frag(s,'<w:updateFields w:val="true"/>')[0],[...root.children].find(c=>/^(hdrShapeDefaults|footnotePr|endnotePr|compat|docVars|rsids)$/.test(c.localName))||null);save('word/settings.xml',s)}}
- save('word/document.xml',doc);save('word/styles.xml',st);
+ z.file('word/_rels/document.xml.rels',rels);z.file('[Content_Types].xml',types);
+ save('word/document.xml',doc);save('word/styles.xml',st);save('word/numbering.xml',num);
  const blob=await z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name.replace(/\.docx$/i,'_mis_en_forme.docx');a.click();
- log('Document restructuré et téléchargé. Dans Word, acceptez la mise à jour des champs.');
+ log('Document mis en forme et téléchargé. Dans Word, répondez « Oui » à la mise à jour des champs.');
 }
-
 $('imp').onclick=drop.onclick=()=>$('file').click();
 drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
 $('file').onclick=function(){this.value=''};
