@@ -1,236 +1,43 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="MémoFlow met en forme votre mémoire Word directement dans le navigateur. Le fichier reste sur votre appareil.">
-<title>MémoFlow – Mise en forme de documents Word</title>
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('mf-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch(e){}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f6f7f9;--card:#fff;--line:#eaecf0;--line2:#f2f4f7;--strong:#d0d5dd;--text:#101828;--body:#475467;--muted:#667085;--brand:#2563eb;--brand-h:#1d4ed8;--soft:#eff4ff;--drop:#f8faff;--dash:#b2c5f5;--bar:#84a9ff;--ok:#12b76a;--shadow:0 1px 2px #1018280a,0 4px 12px #10182808}
-[data-theme=dark]{--bg:#0b0f17;--card:#131924;--line:#232b3a;--line2:#1c2331;--strong:#344054;--text:#f2f4f7;--body:#cbd2dc;--muted:#98a2b3;--brand:#4f7dff;--brand-h:#6b93ff;--soft:#1a2540;--drop:#151d2c;--dash:#35508f;--bar:#4f7dff;--shadow:none}
-*{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth}
-body{font:14px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
-:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+from pathlib import Path
 
-/* Structure */
-.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
-aside{background:var(--card);border-right:1px solid var(--line);padding:24px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
-h1{font-size:17px;letter-spacing:-.02em;padding:0 12px;margin-bottom:28px}
-h1 span{color:var(--brand)}
-nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--body);text-decoration:none;font-weight:500;margin-bottom:2px;transition:.15s}
-nav a:hover{background:var(--line2)}
-nav a.on{background:var(--soft);color:var(--brand)}
-.side-foot{margin-top:auto;display:grid;gap:10px}
-.side-foot small{color:var(--muted);padding:0 12px;line-height:1.4}
-.app>div{width:100%;max-width:1120px;margin:auto;align-self:start}
+import streamlit as st
 
-/* En-tête + étapes */
-header{padding:36px 28px 8px}
-h2{font-size:28px;letter-spacing:-.03em;font-weight:700}
-header p{color:var(--muted);margin-top:4px}
-.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;list-style:none;padding:0}
-.steps li{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--muted);font-weight:500;font-size:13px}
-.steps li b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--line2);font-size:12px}
-.steps li.active{border-color:var(--brand);color:var(--brand)}
-.steps li.active b{background:var(--brand);color:#fff}
-.steps li.done{color:var(--text)}
-.steps li.done b{background:var(--ok);color:#fff;font-size:0}
-.steps li.done b::after{content:"✓";font-size:12px}
+st.set_page_config(page_title="MémoFlow", page_icon="📄", layout="wide")
 
-/* Cartes */
-main{padding:20px 28px 40px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow)}
-.card h3{font-size:14px;font-weight:600;margin-bottom:14px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;color:var(--muted)}
-.stats>div{padding-left:12px;border-left:3px solid var(--soft)}
-.stats b{font-size:28px;color:var(--text);display:block;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+# Masque l'habillage Streamlit et fait occuper tout l'écran au cadre
+st.html("""<style>
+header[data-testid=stHeader],footer,[data-testid=stToolbar]{display:none}
+.block-container{padding:0;max-width:100%}
+[data-testid=stMain]{overflow:hidden}
+iframe{display:block;width:100%;height:100vh!important;height:100dvh!important;border:0}
+</style>""")
 
-/* Boutons */
-.acts{display:grid;gap:10px;align-self:stretch}
-button{border:1px solid var(--strong);border-radius:10px;background:var(--card);color:var(--text);font:600 14px Inter,system-ui;padding:12px;cursor:pointer;transition:.15s}
-button:hover:not(:disabled){border-color:var(--brand);transform:translateY(-1px)}
-button:active:not(:disabled){transform:none}
-#dl{background:var(--brand);border-color:var(--brand);color:#fff}
-#dl:hover:not(:disabled){background:var(--brand-h)}
-button:disabled{opacity:.4;cursor:not-allowed}
-#theme{padding:9px 12px;font-weight:500;text-align:left}
+dossier = Path(__file__).parent
+fichiers = [dossier / "index.html", dossier / "ameliorations.html"]
+for f in fichiers:
+    if not f.exists():
+        st.error(f"Fichier introuvable : {f.name} doit se trouver dans le même dossier que ce script.")
+        st.stop()
 
-/* Zone de dépôt */
-#drop{border:1.5px dashed var(--dash);background:var(--drop);border-radius:12px;padding:36px 20px;text-align:center;cursor:pointer;margin-bottom:20px;color:var(--body);transition:.15s}
-#drop::before{content:"📄";display:block;font-size:30px;margin-bottom:8px}
-#drop:hover,#drop.over{border-color:var(--brand);background:var(--soft)}
-#drop.over{transform:scale(1.01)}
+page, ajouts = (f.read_text(encoding="utf-8") for f in fichiers)
 
-/* Graphique, plan, journal */
-#chart{display:flex;align-items:flex-end;gap:6px;height:90px}
-#chart i{flex:1;max-width:16px;background:var(--bar);border-radius:4px;min-height:3px;transition:height .3s}
-#chart i:hover{filter:brightness(1.15)}
-#plan{max-height:420px;overflow:auto;color:var(--body)}
-.row{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);align-items:center}
-.row span{flex:1;min-width:0;overflow-wrap:anywhere}
-#log{max-height:260px;overflow:auto}
-#log div{padding:8px 0;border-bottom:1px solid var(--line2);color:var(--body)}
-#chart:empty::before,#log:empty::before{color:var(--muted);font-size:13px}
-#chart:empty{align-items:center}
-#chart:empty::before{content:"Le graphique apparaîtra après l'import."}
-#log:empty::before{content:"Aucune activité pour le moment."}
+# Les liens du menu font défiler la page au lieu de recharger le cadre
+MENU = """<script>
+document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+  e.preventDefault();
+  const id = a.getAttribute('href');
+  const cible = (id.length > 1 && document.querySelector(id)) || document.querySelector('.app');
+  if (cible) cible.scrollIntoView();
+}));
+</script>"""
 
-/* Réglages */
-label{display:flex;gap:10px;margin-bottom:12px;align-items:center;color:var(--text);cursor:pointer}
-label.field{justify-content:space-between;cursor:default}
-input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:34px;height:20px;border-radius:20px;background:var(--strong);position:relative;cursor:pointer;transition:.15s}
-input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
-input[type=checkbox]:checked{background:var(--brand)}
-input[type=checkbox]:checked::after{transform:translateX(14px)}
-select,input[type=number]{font:inherit;color:var(--text);border:1px solid var(--strong);border-radius:8px;padding:6px 8px;background:var(--card)}
-input[type=number]{width:72px}
+# Insertion juste avant le dernier </body> uniquement
+avant, balise, apres = page.rpartition("</body>")
+page = f"{avant}{ajouts}{MENU}{balise}{apres}" if balise else page + ajouts + MENU
 
-/* Mobile */
-@media(max-width:850px){
-  .app,main{grid-template-columns:minmax(0,1fr)}
-  aside{position:sticky;top:0;z-index:5;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px 14px 8px}
-  h1{margin-bottom:8px}
-  nav{display:flex;overflow:auto;gap:4px}
-  nav a{white-space:nowrap}
-  .side-foot{position:absolute;top:8px;right:14px;margin:0}
-  .side-foot small{display:none}
-  header,main{padding-left:14px;padding-right:14px}
-  header{padding-top:24px}
-  h2{font-size:23px}
-  section{scroll-margin-top:110px}
-}
-@media(max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-</style>
-</head>
-<body>
-<div class="app">
-<aside>
-  <h1><span>≋</span> MémoFlow</h1>
-  <nav aria-label="Navigation principale">
-    <a href="#top" class="on">Tableau de bord</a>
-    <a href="#struct">Structure</a>
-    <a href="#opts">Réglages</a>
-    <a href="#journal">Activité</a>
-  </nav>
-  <div class="side-foot">
-    <small>🔒 Traitement 100 % local : votre fichier ne quitte pas votre appareil.</small>
-    <button id="theme" type="button" aria-label="Changer de thème">🌙 Mode sombre</button>
-  </div>
-</aside>
-
-<div>
-<header id="top">
-  <h2>Mettez votre mémoire en forme</h2>
-  <p>Importez un document Word, vérifiez le plan, téléchargez. Le fichier reste sur votre appareil.</p>
-  <ol class="steps" id="steps">
-    <li class="active"><b>1</b>Importer</li>
-    <li><b>2</b>Vérifier le plan</li>
-    <li><b>3</b>Télécharger</li>
-  </ol>
-</header>
-
-<main>
-  <div class="card stats" aria-live="polite">
-    <div>Titres<b id="sT">0</b></div>
-    <div>Figures<b id="sF">0</b></div>
-    <div>Tableaux<b id="sB">0</b></div>
-    <div>Annexes<b id="sA">0</b></div>
-  </div>
-
-  <div class="acts">
-    <button id="imp" type="button">Importer un document</button>
-    <button id="dl" type="button" disabled>Télécharger en Word</button>
-  </div>
-
-  <section class="card" id="struct">
-    <div id="drop" role="button" tabindex="0" aria-label="Importer un fichier .docx">Glissez votre fichier <b>.docx</b> ici ou cliquez</div>
-    <input type="file" id="file" accept=".docx" hidden>
-    <h3>Paragraphes par partie</h3>
-    <div id="chart"></div>
-  </section>
-
-  <section class="card" id="opts">
-    <h3>Réglages du modèle</h3>
-    <label><input type="checkbox" id="oC" checked>Garder la page de garde et ses logos</label>
-    <label><input type="checkbox" id="oK" checked>Conserver cadres, formes et positions</label>
-    <label><input type="checkbox" id="oS" checked>Ajouter sommaire et listes</label>
-    <label><input type="checkbox" id="oA" checked>Placer les annexes à la fin</label>
-    <label><input type="checkbox" id="oP" checked>Chapitres sur nouvelle page</label>
-    <label class="field">Police <select id="oF"><option>Times New Roman</option><option>Arial</option><option>Calibri</option></select></label>
-    <label class="field">Taille (pt) <input type="number" id="oT" value="12" min="10" max="14"></label>
-  </section>
-
-  <section class="card">
-    <h3>Plan détecté (corrigez si besoin)</h3>
-    <div id="plan">Aucun document.</div>
-  </section>
-
-  <section class="card" id="journal">
-    <h3>Activité récente</h3>
-    <div id="log" aria-live="polite"></div>
-  </section>
-</main>
-</div>
-</div>
-
-<script>
-/* ⬇⬇ COLLEZ ICI VOTRE SCRIPT D'ORIGINE, SANS LE MODIFIER ⬇⬇
-   (tout ce qui se trouvait entre <script> et </script> à la fin de votre fichier,
-   en commençant par : const W='http://schemas.openxmlformats.org/...') */
-</script>
-
-<script>
-/* Améliorations d'interface : isolées, n'interfèrent pas avec le script principal */
-(()=>{
-  const $=id=>document.getElementById(id);
-  const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-
-  /* Thème clair / sombre */
-  const tb=$('theme'),root=document.documentElement;
-  const setTheme=t=>{root.dataset.theme=t;store.set('mf-theme',t);tb.textContent=t==='dark'?'☀️ Mode clair':'🌙 Mode sombre'};
-  setTheme(root.dataset.theme||'light');
-  tb.addEventListener('click',()=>setTheme(root.dataset.theme==='dark'?'light':'dark'));
-
-  /* Lien actif dans le menu */
-  const links=[...document.querySelectorAll('nav a')];
-  links.forEach(a=>a.addEventListener('click',()=>links.forEach(l=>l.classList.toggle('on',l===a))));
-
-  /* Zone de dépôt : retour visuel + clavier */
-  const drop=$('drop');
-  ['dragenter','dragover'].forEach(e=>drop.addEventListener(e,()=>drop.classList.add('over')));
-  ['dragleave','drop'].forEach(e=>drop.addEventListener(e,()=>drop.classList.remove('over')));
-  drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();drop.click()}});
-  /* Évite que le navigateur ouvre le fichier s'il est lâché à côté de la zone */
-  ['dragover','drop'].forEach(e=>window.addEventListener(e,ev=>ev.preventDefault()));
-
-  /* Mémorisation des réglages */
-  ['oC','oK','oS','oA','oP','oF','oT'].forEach(id=>{
-    const el=$(id),key='mf-'+id,saved=store.get(key);
-    if(saved!==null){if(el.type==='checkbox')el.checked=saved==='1';else el.value=saved}
-    el.addEventListener('change',()=>{
-      if(el.type==='number')el.value=Math.min(+el.max,Math.max(+el.min,+el.value||12));
-      store.set(key,el.type==='checkbox'?(el.checked?'1':'0'):el.value);
-    });
-  });
-
-  /* Indicateur d'étapes : suit l'état du bouton de téléchargement */
-  const steps=[...$('steps').children],dl=$('dl');
-  const sync=()=>{
-    const ready=!dl.disabled;
-    steps[0].className=ready?'done':'active';
-    steps[1].className=ready?'done':'';
-    steps[2].className=ready?'active':'';
-  };
-  new MutationObserver(sync).observe(dl,{attributes:true,attributeFilter:['disabled']});
-  sync();
-})();
-</script>
-</body>
-</html>
+# 900 sert de hauteur de secours si le CSS ci-dessus ne s'applique pas
+if hasattr(st, "iframe"):
+    st.iframe(page, height=900)
+else:  # versions plus anciennes de Streamlit
+    import streamlit.components.v1 as components
+    components.html(page, height=900)
