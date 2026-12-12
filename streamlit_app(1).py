@@ -4,7 +4,6 @@ import streamlit as st
 
 st.set_page_config(page_title="MémoFlow", page_icon="📄", layout="wide")
 
-# Masque l'habillage Streamlit et fait occuper tout l'écran au cadre
 st.html("""<style>
 header[data-testid=stHeader],footer,[data-testid=stToolbar]{display:none}
 .block-container{padding:0;max-width:100%}
@@ -29,13 +28,11 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click
 }));
 </script>"""
 
-# Insertion juste avant le dernier </body> uniquement
 avant, balise, apres = page.rpartition("</body>")
 page = f"{avant}{MENU}{balise}{apres}" if balise else page + MENU
 
-# 900 sert de hauteur de secours si le CSS ci-dessus ne s'applique pas
 if hasattr(st, "iframe"):
     st.iframe(page, height=900)
-else:  # versions plus anciennes de Streamlit
+else:
     import streamlit.components.v1 as components
     components.html(page, height=900)
