@@ -69,7 +69,7 @@ const val=(e,a='val')=>e?e.getAttributeNS(W,a):null,esc=s=>s.replace(/&/g,'&amp;
 const log=m=>$('log').insertAdjacentHTML('afterbegin',`<div>${esc(m)}</div>`);
 let buf,name,items=[],styles={};
 const xml=s=>new DOMParser().parseFromString(s,'application/xml');
-function frag(doc,s){const d=xml(`<w:r0 xmlns:w="${W}" xmlns:r="${R}">${s}</w:r0>`);return [...d.documentElement.children].map(c=>doc.importNode(c,true))}
+function frag(doc,s){const d=xml(`<w:r0 xmlns:w="${W}" xmlns:r="${R}" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">${s}</w:r0>`);return [...d.documentElement.children].map(c=>doc.importNode(c,true))}
 const P_ORDER='pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens spacing ind contextualSpacing jc textDirection outlineLvl rPr sectPr pPrChange'.split(' ');
 const R_ORDER='rStyle rFonts b bCs i iCs caps smallCaps strike color spacing w kern position sz szCs highlight u vertAlign lang'.split(' ');
 const T_ORDER='tblStyle tblpPr tblOverlap bidiVisual tblStyleRowBandSize tblStyleColBandSize tblW jc tblCellSpacing tblInd tblBorders shd tblLayout tblCellMar tblLook'.split(' ');
@@ -133,11 +133,21 @@ async function load(f){
   log('Document importé : '+name);
  }catch(e){etape(0);zone('⚠️','Import impossible',e.message,'err');log('Erreur : '+e.message)}
 }
+const M='http://schemas.openxmlformats.org/officeDocument/2006/math';
+const FORMULE=/^[A-Za-zαβσμ][\w₀-₉]{0,5}\s*=(?=.*[\/×*^²³√+])[^;:=!?]+$/;
+const mr=t=>t?`<m:r><w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/><w:sz w:val="24"/></w:rPr><m:t xml:space="preserve">${esc(t)}</m:t></m:r>`:'';
+function decouper(s,ops){const out=[];let d=0,a=0;for(let i=0;i<s.length;i++){if(s[i]==='(')d++;else if(s[i]===')')d--;else if(!d&&i&&ops.includes(s[i])){out.push(s.slice(a,i),s[i]);a=i+1}}out.push(s.slice(a));return out}
+const nu=s=>{s=s.trim();if(s[0]!=='('||s.at(-1)!==')')return s;let d=0;for(let i=0;i<s.length-1;i++){if(s[i]==='(')d++;if(s[i]===')'&&!--d)return s}return s.slice(1,-1)};
+function puissances(s){const re=/(\([^()]*\)|[A-Za-zαβσμ]|\d+(?:[.,]\d+)?)(?:\^(\w+)|([²³]))/g;let out='',a=0,m;
+ while(m=re.exec(s)){out+=mr(s.slice(a,m.index))+`<m:sSup><m:e>${mr(m[1])}</m:e><m:sup>${mr(m[2]||(m[3]==='²'?'2':'3'))}</m:sup></m:sSup>`;a=re.lastIndex}return out+mr(s.slice(a))}
+function expr(s){const t=decouper(s,'+-−');if(t.length>1)return t.map((x,i)=>i%2?mr(x):expr(x)).join('');
+ const q=decouper(s.trim(),'/');return q.length===3?`<m:f><m:num>${expr(nu(q[0]))}</m:num><m:den>${expr(nu(q[2]))}</m:den></m:f>`:puissances(s)}
+const equation=t=>{const i=t.indexOf('=');return `<m:oMathPara xmlns:m="${M}"><m:oMathParaPr><m:jc m:val="center"/></m:oMathParaPr><m:oMath>${mr(t.slice(0,i+1))}${expr(t.slice(i+1))}</m:oMath></m:oMathPara>`};
 const nom=t=>t.replace(/\s+/g,' ').trim().replace(/\s*:$/,'');
 const DEB=/^(d[ée]dicaces?|remerciements?|sommaire|r[ée]sum[ée]|abstract|introduction( g[ée]n[ée]rale)?)\s*:?$/i;
 const LISTE=/^(sommaire|table des mati[èe]res|listes? des (tableaux|figures|illustrations))$/i;
 const genre=t=>/^(d[ée]dicaces?|remerciements?|r[ée]sum[ée]|abstract|sigles|abr[ée]viations|listes? des (sigles|abr[ée]viations|acronymes))/i.test(nom(t))?'front':/^(introduction|discussion|conclusion|r[ée]f[ée]rences|bibliographie|annexes?)\b/i.test(nom(t))?'simple':'chapitre';
-const vide=e=>e&&e.nodeName==='w:p'&&!text(e)&&!['drawing','pict','object','fldChar','fldSimple','sectPr','br','sym'].some(n=>all(e,n).length);
+const vide=e=>e&&e.nodeName==='w:p'&&!text(e)&&!e.getElementsByTagName('m:oMath').length&&!['drawing','pict','object','fldChar','fldSimple','sectPr','br','sym'].some(n=>all(e,n).length);
 function couper(p,re){const ts=all(p,'t'),m=re.exec(ts.map(t=>t.textContent).join(''));if(!m)return;let n=m[0].length;
  for(const t of ts){const k=Math.min(n,t.textContent.length);t.textContent=t.textContent.slice(k);n-=k;if(!n)break}
  for(const t of all(p,'tab')){if(t.parentNode.nodeName==='w:r')t.remove()}}
@@ -151,6 +161,7 @@ async function build(){
  const partie=(fichier,type,genreRel,id)=>{if(!rels.includes(`Target="${fichier}"`))rels=rels.replace('</Relationships>',`<Relationship Id="${id}" Type="${R}/${genreRel}" Target="${fichier}"/></Relationships>`);
   if(!types.includes('/word/'+fichier))types=types.replace('</Types>',`<Override PartName="/word/${fichier}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${type}+xml"/></Types>`)};
 
+ const idTitres=val(kid(kid(kid(all(st,'style').find(x=>(val(kid(x,'name'))||'').toLowerCase()==='heading 1'),'pPr'),'numPr'),'numId'));
  // Styles
  const ids={},points='<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9060"/></w:tabs>';
  [['heading 1','Titre1',14,'<w:b/>','<w:keepNext/>','<w:outlineLvl w:val="0"/>'],['heading 2','Titre2',14,'<w:b/>','<w:keepNext/>','<w:outlineLvl w:val="1"/>'],
@@ -192,36 +203,37 @@ async function build(){
  // Nettoyage : sauts de page manuels, sections portrait, lignes vides
  rest.forEach(e=>{const pp=kid(e,'pPr'),s=kid(pp,'sectPr');if(s&&val(kid(s,'pgSz'),'orient')!=='landscape')s.remove();
   kid(pp,'pageBreakBefore')?.remove();all(e,'br').filter(b=>val(b,'type')==='page').forEach(b=>b.remove())});
- rest=rest.filter((e,i)=>!(vide(e)&&vide(rest[i-1])));
- // « CHAPITRE 1 » seul sur sa ligne : le titre est le paragraphe suivant
+  // « CHAPITRE 1 » seul sur sa ligne : le titre est le paragraphe suivant
  for(let i=0;i<rest.length;i++){if(/^chapitre\s*[\divx]+\s*[:.\-–]?$/i.test(text(rest[i]))){let j=i+1;while(vide(rest[j]))j++;if(rest[j]){levels.set(rest[j],1);levels.delete(rest[i]);rest.splice(i,j-i)}}}
  const h1=e=>levels.get(e)===1;
- rest=rest.filter((e,i)=>{if(!vide(e))return true;let a=i-1,b=i+1;while(vide(rest[a]))a--;while(vide(rest[b]))b++;return !(rest[a]&&h1(rest[a]))&&!(rest[b]&&h1(rest[b]))});
+ rest=rest.filter((e,i)=>{if(!vide(e))return true;let a=i-1,b=i+1;while(vide(rest[a]))a--;while(vide(rest[b]))b++;return !(rest[a]&&h1(rest[a])&&genre(text(rest[a]))==='chapitre')&&!(rest[b]&&h1(rest[b]))});
 
  const runStyle=(r,sz)=>{const x=pr(r,'rPr');put(x,fonts,R_ORDER);if(sz){put(x,`<w:sz w:val="${sz*2}"/>`,R_ORDER);put(x,`<w:szCs w:val="${sz*2}"/>`,R_ORDER)}};
  const titres=[],legendes=[],chapitres=[];let chapitre=false,nChap=0,n2=0,dedicace=false,saut=false,signet=0;
  rest.forEach(e=>{
   if(e.nodeName==='w:tbl'){const t=kid(e,'tblPr');put(t,'<w:jc w:val="center"/>',T_ORDER);
    if(!kid(t,'tblStyle')&&!kid(t,'tblBorders'))put(t,`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:color="000000"/>`).join('')}</w:tblBorders>`,T_ORDER);
-   all(e,'p').forEach(p=>put(pr(p,'pPr'),'<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>',P_ORDER));
+   all(e,'p').forEach(p=>kid(kid(p,'pPr'),'spacing')||put(pr(p,'pPr'),'<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>',P_ORDER));
    all(e,'r').forEach(r=>runStyle(r,kid(kid(r,'rPr'),'sz')?0:11));return}
   if(e.nodeName!=='w:p')return;
   const pp=pr(e,'pPr'),l=levels.get(e)||0,cap=CAP.exec(text(e));
   if(saut&&!vide(e)){put(pp,'<w:pageBreakBefore/>',P_ORDER);saut=false}
   if(l){
    const g=l===1?genre(text(e)):'';
+   const propre=kid(pp,'numPr'),autre=l===3&&propre&&!['0','900',idTitres,null].includes(val(kid(propre,'numId')))?propre:null;
    put(pp,`<w:pStyle w:val="${ids['heading '+l]}"/>`,P_ORDER);
-   ['numPr','spacing','ind','jc','outlineLvl','rPr'].forEach(n=>kid(pp,n)?.remove());
+   ['numPr',...(val(kid(pp,'spacing'),'line')==='360'?[]:['spacing']),...(l===4?[]:['ind']),'jc','outlineLvl','rPr'].forEach(n=>kid(pp,n)?.remove());
    all(e,'r').forEach(r=>kid(r,'rPr')?.remove());
    if(l===1){dedicace=/^d[ée]dicace/i.test(nom(text(e)));chapitre=g==='chapitre';if(g==='chapitre')couper(e,/^\s*(chapitre\s*[\divx]+\s*[:.\-–]?\s*|[IVX]+\s*[.\-–]\s*)?/i)}
    else if(l<4)couper(e,/^\s*(\d+(\.\d+)+\.?|\d+[.)])?\s*/);
    else couper(e,/^\s*[➤•\-]?\s*/);
    const numero=l===4?901:chapitre?900:0;
-   put(pp,`<w:numPr><w:ilvl w:val="${numero===900?l-1:0}"/><w:numId w:val="${numero}"/></w:numPr>`,P_ORDER);
+   put(pp,autre?new XMLSerializer().serializeToString(autre):`<w:numPr><w:ilvl w:val="${numero===900?l-1:0}"/><w:numId w:val="${numero}"/></w:numPr>`,P_ORDER);
    let etiquette='';
    if(chapitre&&l===1){etiquette='CHAPITRE '+(++nChap);n2=0}else if(chapitre&&l===2)etiquette=nChap+'.'+(++n2);
    if(g==='chapitre'){chapitres.push(e);put(pp,'<w:jc w:val="center"/>',P_ORDER);put(pp,'<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>',P_ORDER);all(e,'r').forEach(r=>runStyle(r,16));saut=true}
    if(g==='front')put(pp,'<w:jc w:val="center"/>',P_ORDER);
+   if(dedicace&&l===1){all(e,'r').forEach(r=>runStyle(r,18));put(pp,'<w:spacing w:before="1440" w:after="0"/>',P_ORDER)}
    if(l===1&&g!=='chapitre'&&($('oP').checked||g!=='simple'))put(pp,'<w:pageBreakBefore/>',P_ORDER);
    if(l<3){const id='_TocMF'+(++signet);
     e.insertBefore(frag(doc,`<w:bookmarkStart w:id="${9000+signet}" w:name="${id}"/>`)[0],pp.nextSibling);e.appendChild(frag(doc,`<w:bookmarkEnd w:id="${9000+signet}"/>`)[0]);
@@ -235,15 +247,19 @@ async function build(){
     frag(doc,`<w:r><w:t xml:space="preserve">${k} </w:t></w:r><w:fldSimple w:instr=" SEQ ${k} \\* ARABIC "><w:r><w:t>${t.match(/\d+/)[0]}</w:t></w:r></w:fldSimple><w:r><w:t xml:space="preserve"> : ${esc(t.slice(cap[0].length))}</w:t></w:r>`).forEach(n=>e.appendChild(n))}
    const id='_TocMF'+(++signet);e.insertBefore(frag(doc,`<w:bookmarkStart w:id="${9000+signet}" w:name="${id}"/>`)[0],pp.nextSibling);e.appendChild(frag(doc,`<w:bookmarkEnd w:id="${9000+signet}"/>`)[0]);
    legendes.push({id,k,t:text(e)});return}
-  if(hasPic(e)){put(pp,'<w:jc w:val="center"/>',P_ORDER);kid(pp,'ind')?.remove();return}
+  if(hasPic(e)){if(val(kid(pp,'spacing'),'line')!=='360'){put(pp,'<w:jc w:val="center"/>',P_ORDER);kid(pp,'ind')?.remove()}return}
   if(all(e,'drawing').length||all(e,'pict').length)return;
+  if(e.getElementsByTagName('m:oMathPara').length)return;
+  if(!dedicace&&!e.getElementsByTagName('m:oMath').length&&text(e).length<90&&FORMULE.test(text(e))){const f=equation(text(e));[...e.children].forEach(c=>c!==pp&&c.remove());
+   frag(doc,f).forEach(n=>e.appendChild(n));['numPr','ind','jc'].forEach(n=>kid(pp,n)?.remove());return}
+  const fait=val(kid(pp,'spacing'),'line')==='360',pendant=val(kid(pp,'ind'),'hanging');
   const n=kid(pp,'numPr'),sn=(styles[val(kid(pp,'pStyle'))]||{}).name||'';
   if(n){const id=val(kid(n,'numId'));if(puces.has(id)){const i=Math.min(2,+val(kid(n,'ilvl'))||0);put(pp,`<w:numPr><w:ilvl w:val="${i}"/><w:numId w:val="901"/></w:numPr>`,P_ORDER);kid(pp,'ind')?.remove()}}
-  else if(!/list/i.test(sn)&&!/^(r[ée]f|biblio)/i.test(sn))kid(pp,'ind')?.remove();
-  put(pp,'<w:spacing w:before="0" w:after="0" w:line="360" w:lineRule="auto"/>',P_ORDER);
+  else if(!fait&&!pendant&&!/list|r[ée]f|biblio/i.test(sn))kid(pp,'ind')?.remove();
+  if(!fait)put(pp,'<w:spacing w:before="0" w:after="0" w:line="360" w:lineRule="auto"/>',P_ORDER);
   const source=/^sources?\s*:/i.test(text(e)),jc=val(kid(pp,'jc'));
   if(dedicace)put(pp,'<w:jc w:val="center"/>',P_ORDER);else if(source||!['center','right','end'].includes(jc))put(pp,'<w:jc w:val="both"/>',P_ORDER);
-  all(e,'r').forEach(r=>{runStyle(r,dedicace?18:size);const x=kid(r,'rPr');if(source||dedicace)put(x,'<w:i/>',R_ORDER);if(dedicace)put(x,'<w:b/>',R_ORDER)})});
+  all(e,'r').forEach(r=>{runStyle(r,dedicace?(kid(kid(r,'rPr'),'sz')?0:24):size);const x=kid(r,'rPr');if(source||dedicace)put(x,'<w:i/>',R_ORDER);if(dedicace)put(x,'<w:b/>',R_ORDER)})});
 
  // Images trop larges, puis position des légendes
  rest.forEach(e=>[...e.getElementsByTagName('wp:inline')].forEach(d=>{const x=d.getElementsByTagName('wp:extent')[0],k=5759000/x.getAttribute('cx');
